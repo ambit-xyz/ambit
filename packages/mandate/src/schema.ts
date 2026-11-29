@@ -10,7 +10,6 @@ const RFC3339 =
 const amount = { type: "string", pattern: AMOUNT_PATTERN } as const;
 const date = { type: "string", pattern: RFC3339 } as const;
 
-/** JSON Schema (draft 2020-12) for `ambit-mandate/0`. */
 export const mandateSchema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   title: "ambit-mandate/0",

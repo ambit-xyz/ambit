@@ -1,4 +1,3 @@
-/** A CAIP-2 chain ID, for example `stellar:testnet`. */
 export type ChainId = string;
 export type Period = "1h" | "1d" | "7d" | "30d";
 

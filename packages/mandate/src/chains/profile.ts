@@ -10,25 +10,20 @@ export const CHAIN_ID_PATTERN = "^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$";
  */
 export type ChainProfile = {
   namespace: string;
-  /** CAIP-2 references this profile supports. */
   networks: readonly string[];
   /** References where the pilot cap applies. */
   pilotNetworks: readonly string[];
-  /** Decimals of the asset's base unit. */
   decimals: number;
   /** Largest amount the chain's contracts can hold, in base units. */
   maxBaseUnits: bigint;
   /** A smart account or asset contract address. */
   isAccount(address: string): boolean;
-  /** An agent signer key of the given type. */
   isSigner(type: string, key: string): boolean;
-  /** An address the agent may pay. */
   isPayee(address: string): boolean;
 };
 
 const PROFILES: readonly ChainProfile[] = [stellarProfile];
 
-/** Splits a CAIP-2 ID, or returns null if it does not match `CHAIN_ID_PATTERN`. */
 export const splitChainId = (id: string): { namespace: string; reference: string } | null => {
   if (!new RegExp(CHAIN_ID_PATTERN).test(id)) return null;
   const [namespace = "", reference = ""] = id.split(":");
