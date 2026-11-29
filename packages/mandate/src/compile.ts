@@ -104,9 +104,6 @@ const assertContext = (ctx: CompileContext, ledgerSeconds: number) => {
     throw new RangeError(`ledgerSeconds must be a positive integer: ${ledgerSeconds}`);
   }
   if (Number.isNaN(ctx.now.getTime())) throw new RangeError("now is not a valid date");
-  if (!ctx.network.startsWith("stellar:")) {
-    throw new TypeError(`this compiler is for Stellar networks: ${ctx.network}`);
-  }
   for (const name of ["ed25519Verifier", "ambitPolicy", "spendingLimit"] as const) {
     if (!isContractAddress(ctx[name])) throw new TypeError(`${name} is not a contract address`);
   }

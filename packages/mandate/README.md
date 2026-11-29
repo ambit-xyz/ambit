@@ -128,7 +128,7 @@ transaction is left to the caller, so this package has no Stellar SDK dependency
 same output. Pass `now` and `currentLedger` read together. Ledger close time is about 5 seconds
 but not fixed, so `rule.validUntil` and the period are approximate, and rounding up can add one
 ledger past the written end date. An invalid context (negative ledger, a G-address where a
-contract is expected, a network that is not `stellar:`) throws.
+contract is expected) throws.
 
 Expected hashes and outputs for the valid fixtures: `tests/fixtures/mandates/hash-vectors.json` and
 `compile-vectors.json`, written by `scripts/compile-vectors.py`, outside this code.

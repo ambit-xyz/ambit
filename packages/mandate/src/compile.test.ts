@@ -253,7 +253,6 @@ describe("invalid input", () => {
     expect(() => compile(basic, { ...ctx, currentLedger: 1.5 })).toThrow(RangeError);
     expect(() => compile(basic, { ...ctx, ledgerSeconds: 0 })).toThrow(RangeError);
     expect(() => compile(basic, { ...ctx, now: new Date("bad") })).toThrow(RangeError);
-    expect(() => compile(basic, { ...ctx, network: "eip155:1" })).toThrow(TypeError);
     expect(() => compile(basic, { ...ctx, ambitPolicy: basic.payees[0] as string })).toThrow(
       TypeError,
     );
