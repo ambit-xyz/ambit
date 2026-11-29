@@ -9,10 +9,11 @@
 // The output is plain data: amounts are bigint stroops, keys and hashes are bytes, addresses are
 // strings.
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
-import { toStroops } from "./amount.js";
+import { toBaseUnits } from "./amount.js";
+import { stellarProfile } from "./chains/stellar.js";
+import { accountPublicKey, isContractAddress } from "./chains/stellar-strkey.js";
 import type { MandateError } from "./errors.js";
 import { mandateHashBytes } from "./hash.js";
-import { accountPublicKey, isContractAddress } from "./strkey.js";
 import type { Period } from "./types.js";
 import { type ValidationContext, validateMandate } from "./validate.js";
 
@@ -103,6 +104,9 @@ const assertContext = (ctx: CompileContext, ledgerSeconds: number) => {
     throw new RangeError(`ledgerSeconds must be a positive integer: ${ledgerSeconds}`);
   }
   if (Number.isNaN(ctx.now.getTime())) throw new RangeError("now is not a valid date");
+  if (!ctx.network.startsWith("stellar:")) {
+    throw new TypeError(`this compiler is for Stellar networks: ${ctx.network}`);
+  }
   for (const name of ["ed25519Verifier", "ambitPolicy", "spendingLimit"] as const) {
     if (!isContractAddress(ctx[name])) throw new TypeError(`${name} is not a contract address`);
   }
@@ -160,12 +164,12 @@ export const compile = (input: unknown, ctx: CompileContext): CompileResult => {
       rule,
       ambitPolicyParams: {
         mandateHash: hash.slice(),
-        maxPerPayment: toStroops(m.limits.maxPerPayment),
+        maxPerPayment: toBaseUnits(m.limits.maxPerPayment, stellarProfile.decimals),
         payees: [...m.payees],
       },
       spendingLimitPolicy: ctx.spendingLimit,
       spendingLimitParams: {
-        spendingLimit: toStroops(m.limits.maxPerPeriod),
+        spendingLimit: toBaseUnits(m.limits.maxPerPeriod, stellarProfile.decimals),
         periodLedgers: PERIOD_LEDGERS[m.limits.period],
       },
     },

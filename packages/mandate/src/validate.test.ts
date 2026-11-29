@@ -4,17 +4,18 @@ import { type ValidationContext, validateMandate } from "./validate.js";
 
 const FIXTURES = new URL("../../../tests/fixtures/mandates/", import.meta.url);
 
-// Fixed inputs so the fixtures never expire. The mainnet USDC contract is a test value here,
-// the real one comes from the network config.
+// Fixed inputs so the fixtures never expire. The stellar:pubnet USDC contract is a test value
+// here, the real one comes from the network config.
 const NOW = new Date("2026-11-20T00:00:00Z");
-const USDC_SAC = {
-  testnet: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
-  mainnet: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
-} as const;
+const USDC_CONTRACT: Record<string, string> = {
+  "stellar:testnet": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "stellar:pubnet": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+};
 
 const ctxFor = (mandate: unknown): ValidationContext => {
-  const network = (mandate as { network?: string }).network === "mainnet" ? "mainnet" : "testnet";
-  return { network, usdcSac: USDC_SAC[network], now: NOW };
+  const given = (mandate as { network?: string }).network ?? "";
+  const network = given in USDC_CONTRACT ? given : "stellar:testnet";
+  return { network, usdcContract: USDC_CONTRACT[network] as string, now: NOW };
 };
 
 const load = (dir: "valid" | "invalid") =>
@@ -46,7 +47,7 @@ describe("validateMandate", () => {
   const basic = load("valid").find((f) => f.file === "basic.json")?.mandate;
 
   it("refuses a mandate for another network", () => {
-    const result = validateMandate(basic, { ...ctxFor(basic), network: "mainnet" });
+    const result = validateMandate(basic, { ...ctxFor(basic), network: "stellar:pubnet" });
     expect(result.ok ? [] : result.errors.map((e) => e.code)).toContain("networkMismatch");
   });
 

@@ -1,7 +1,7 @@
 {
   "version": "ambit-mandate/0",
   "id": "research-agent-dec",
-  "network": "mainnet",
+  "network": "stellar:pubnet",
   "account": "CAWPGCR6NZXBN6HZ6A437EUGKWMEBC576SQFL2I666NUZWK2RCG53X7V",
   "agent": {
     "label": "research-agent",

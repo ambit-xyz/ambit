@@ -1,7 +1,7 @@
 {
   "version": "ambit-mandate/0",
   "id": "amount-too-large",
-  "network": "testnet",
+  "network": "stellar:testnet",
   "account": "CAWPGCR6NZXBN6HZ6A437EUGKWMEBC576SQFL2I666NUZWK2RCG53X7V",
   "agent": {
     "label": "research-agent",

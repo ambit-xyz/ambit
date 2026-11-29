@@ -1,9 +1,9 @@
 import { AMOUNT_PATTERN } from "./amount.js";
+import { CHAIN_ID_PATTERN } from "./chains/profile.js";
 
-// Shape only. Address checksums, amounts, dates and cross-field rules are in `validate.ts`.
-const ACCOUNT = "^G[A-Z2-7]{55}$";
-const CONTRACT = "^C[A-Z2-7]{55}$";
-const ACCOUNT_OR_CONTRACT = "^[GC][A-Z2-7]{55}$";
+// Shape only. What an address or an amount looks like on a chain is checked in `validate.ts`
+// through the chain profile, as are dates and cross-field rules.
+const address = { type: "string", minLength: 1, maxLength: 128 } as const;
 const RFC3339 =
   "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$";
 
@@ -31,8 +31,8 @@ export const mandateSchema = {
   properties: {
     version: { const: "ambit-mandate/0" },
     id: { type: "string", pattern: "^[a-z0-9-]{1,32}$" },
-    network: { enum: ["testnet", "mainnet"] },
-    account: { type: "string", pattern: CONTRACT },
+    network: { type: "string", pattern: CHAIN_ID_PATTERN },
+    account: address,
     agent: {
       type: "object",
       additionalProperties: false,
@@ -45,7 +45,7 @@ export const mandateSchema = {
           required: ["type", "publicKey"],
           properties: {
             type: { const: "ed25519" },
-            publicKey: { type: "string", pattern: ACCOUNT },
+            publicKey: address,
           },
         },
       },
@@ -56,7 +56,7 @@ export const mandateSchema = {
       required: ["code", "contract"],
       properties: {
         code: { type: "string", minLength: 1 },
-        contract: { type: "string", pattern: CONTRACT },
+        contract: address,
       },
     },
     limits: {
@@ -73,7 +73,7 @@ export const mandateSchema = {
       type: "array",
       minItems: 1,
       uniqueItems: true,
-      items: { type: "string", pattern: ACCOUNT_OR_CONTRACT },
+      items: address,
     },
     validFrom: date,
     validUntil: date,

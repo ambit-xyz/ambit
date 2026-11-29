@@ -1,20 +1,21 @@
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
-import { I128_MAX, toStroops } from "./amount.js";
+import { decimalsOf, toBaseUnits } from "./amount.js";
+import { type ChainProfile, profileFor, splitChainId } from "./chains/profile.js";
 import { type MandateError, mandateError } from "./errors.js";
 import { mandateSchema } from "./schema.js";
-import { isAccountAddress, isContractAddress } from "./strkey.js";
-import type { Mandate, Network } from "./types.js";
+import type { ChainId, Mandate } from "./types.js";
 
 export const MAX_PAYEES = 20;
 export const MAX_VALID_DAYS = 366;
-export const PILOT_CAP_STROOPS = toStroops("100");
+/** Largest `maxPerPeriod` on a profile's pilot networks during the pilot, in USDC. */
+export const PILOT_CAP = "100";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What the validator needs from outside. Passed in so the package has no network or file code. */
 export type ValidationContext = {
-  network: Network;
-  /** USDC Stellar Asset Contract for `network`, from the network config. */
-  usdcSac: string;
+  network: ChainId;
+  /** The USDC contract for `network`, from the network config. On Stellar, its asset contract. */
+  usdcContract: string;
   now: Date;
 };
 
@@ -40,41 +41,50 @@ const fromAjv = (e: ErrorObject): MandateError => {
   return mandateError("schema", parent);
 };
 
-const checkAddresses = (m: Mandate): MandateError[] => {
+const checkAddresses = (m: Mandate, profile: ChainProfile): MandateError[] => {
   const errors: MandateError[] = [];
-  if (!isContractAddress(m.account)) errors.push(mandateError("invalidAddress", "account"));
-  if (!isAccountAddress(m.agent.signer.publicKey)) {
+  if (!profile.isAccount(m.account)) errors.push(mandateError("invalidAddress", "account"));
+  if (!profile.isSigner(m.agent.signer.type, m.agent.signer.publicKey)) {
     errors.push(mandateError("invalidAddress", "agent.signer.publicKey"));
   }
-  if (!isContractAddress(m.asset.contract)) {
+  if (!profile.isAccount(m.asset.contract)) {
     errors.push(mandateError("invalidAddress", "asset.contract"));
   }
   m.payees.forEach((payee, i) => {
-    if (!isAccountAddress(payee) && !isContractAddress(payee)) {
-      errors.push(mandateError("invalidAddress", `payees.${i}`));
-    }
+    if (!profile.isPayee(payee)) errors.push(mandateError("invalidAddress", `payees.${i}`));
   });
   return errors;
 };
 
 const checkAsset = (m: Mandate, ctx: ValidationContext): MandateError[] => {
   if (m.asset.code !== "USDC") return [mandateError("assetNotSupported", "asset.code")];
-  if (m.asset.contract !== ctx.usdcSac) {
+  if (m.asset.contract !== ctx.usdcContract) {
     return [mandateError("assetContractMismatch", "asset.contract")];
   }
   return [];
 };
 
-const checkLimits = (m: Mandate): MandateError[] => {
-  const perPayment = toStroops(m.limits.maxPerPayment);
-  const perPeriod = toStroops(m.limits.maxPerPeriod);
+const checkLimits = (m: Mandate, profile: ChainProfile): MandateError[] => {
+  const { decimals, maxBaseUnits } = profile;
+  // The schema accepts any number of decimals. More than the chain's base unit can hold is still a
+  // shape error, and the other checks cannot convert such an amount.
+  const tooPrecise = (["maxPerPayment", "maxPerPeriod"] as const)
+    .filter((field) => decimalsOf(m.limits[field]) > decimals)
+    .map((field) => mandateError("schema", `limits.${field}`));
+  if (tooPrecise.length > 0) return tooPrecise;
+
+  const perPayment = toBaseUnits(m.limits.maxPerPayment, decimals);
+  const perPeriod = toBaseUnits(m.limits.maxPerPeriod, decimals);
   const errors: MandateError[] = [];
   if (perPayment <= 0n) errors.push(mandateError("amountNotPositive", "limits.maxPerPayment"));
   if (perPeriod <= 0n) errors.push(mandateError("amountNotPositive", "limits.maxPerPeriod"));
-  if (perPayment > I128_MAX) errors.push(mandateError("amountTooLarge", "limits.maxPerPayment"));
-  if (perPeriod > I128_MAX) errors.push(mandateError("amountTooLarge", "limits.maxPerPeriod"));
+  if (perPayment > maxBaseUnits) {
+    errors.push(mandateError("amountTooLarge", "limits.maxPerPayment"));
+  }
+  if (perPeriod > maxBaseUnits) errors.push(mandateError("amountTooLarge", "limits.maxPerPeriod"));
   if (perPayment > perPeriod) errors.push(mandateError("perPaymentAbovePeriod", "limits"));
-  if (m.network === "mainnet" && perPeriod > PILOT_CAP_STROOPS) {
+  const reference = splitChainId(m.network)?.reference ?? "";
+  if (profile.pilotNetworks.includes(reference) && perPeriod > toBaseUnits(PILOT_CAP, decimals)) {
     errors.push(mandateError("pilotCap", "limits.maxPerPeriod"));
   }
   return errors;
@@ -102,19 +112,22 @@ const checkDates = (m: Mandate, ctx: ValidationContext): MandateError[] => {
 };
 
 /**
- * Validates a parsed mandate. Shape first (JSON Schema). If the shape is wrong, stop there:
- * the other checks need the right types. Otherwise run every check and return all errors.
+ * Validates a parsed mandate. Shape first (JSON Schema), then the chain profile for `network`. If
+ * either fails, stop there: the other checks need the right types and the chain's formats.
+ * Otherwise run every check and return all errors.
  */
 export const validateMandate = (input: unknown, ctx: ValidationContext): ValidationResult => {
   if (!checkSchema(input)) {
     return { ok: false, errors: (checkSchema.errors ?? []).map(fromAjv) };
   }
   const m = input;
+  const profile = profileFor(m.network);
+  if (!profile) return { ok: false, errors: [mandateError("chainNotSupported", "network")] };
   const errors = [
     ...(m.network === ctx.network ? [] : [mandateError("networkMismatch", "network")]),
-    ...checkAddresses(m),
+    ...checkAddresses(m, profile),
     ...checkAsset(m, ctx),
-    ...checkLimits(m),
+    ...checkLimits(m, profile),
     ...checkPayees(m),
     ...checkDates(m, ctx),
   ];
