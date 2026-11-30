@@ -127,7 +127,7 @@ export const compile = (input: unknown, ctx: CompileContext): CompileResult => {
   if (!validated.ok) return validated;
   const m = validated.mandate;
   // The validator only accepts a mandate whose asset is in the context.
-  const asset = ctx.assets.find((a) => a.code === m.asset.code) as AssetInfo;
+  const asset = ctx.assets.find((a) => a.symbol === m.asset.symbol) as AssetInfo;
 
   const hash = mandateHashBytes(m);
   const hashHex = bytesToHex(hash);

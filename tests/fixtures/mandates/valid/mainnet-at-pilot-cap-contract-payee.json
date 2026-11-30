@@ -11,7 +11,7 @@
     }
   },
   "asset": {
-    "code": "USDC",
+    "symbol": "USDC",
     "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75"
   },
   "limits": {

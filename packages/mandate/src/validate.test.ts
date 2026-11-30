@@ -11,14 +11,14 @@ const NOW = new Date("2026-11-20T00:00:00Z");
 const ASSETS: Record<string, AssetInfo[]> = {
   "stellar:testnet": [
     {
-      code: "USDC",
+      symbol: "USDC",
       contract: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
       decimals: 7,
     },
   ],
   "stellar:pubnet": [
     {
-      code: "USDC",
+      symbol: "USDC",
       contract: "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
       decimals: 7,
       pilotCap: "100",
@@ -92,7 +92,7 @@ describe("validateMandate", () => {
   it("accepts any asset the network lists", () => {
     const eurc = load("invalid").find((f) => f.file.startsWith("assetNotSupported."))?.mandate;
     const contract = (eurc as Mandate).asset.contract;
-    const ctx = { ...ctxFor(eurc), assets: [{ code: "EURC", contract, decimals: 7 }] };
+    const ctx = { ...ctxFor(eurc), assets: [{ symbol: "EURC", contract, decimals: 7 }] };
     expect(validateMandate(eurc, ctx).ok).toBe(true);
   });
 

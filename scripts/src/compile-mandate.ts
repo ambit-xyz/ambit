@@ -95,7 +95,7 @@ const { currentLedger, now } = await startingPoint();
 // Temporary, until networks.json has an asset list. Remove this then and read the list from it.
 const assets: AssetInfo[] = [
   {
-    code: "USDC",
+    symbol: "USDC",
     contract: required(config.usdcSac, "usdcSac", configKey),
     decimals: 7,
     pilotCap: "100",

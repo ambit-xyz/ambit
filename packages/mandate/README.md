@@ -21,7 +21,7 @@ profile.
     }
   },
   "asset": {
-    "code": "USDC",
+    "symbol": "USDC",
     "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
   },
   "limits": { "maxPerPayment": "20", "maxPerPeriod": "100", "period": "1d" },
@@ -63,7 +63,7 @@ import { validateMandate } from "@ambit/mandate";
 const result = validateMandate(JSON.parse(text), {
   network: "stellar:testnet",
   // From the network config: every asset the network supports.
-  assets: [{ code: "USDC", contract: "CBIELTK…", decimals: 7, pilotCap: "100" }],
+  assets: [{ symbol: "USDC", contract: "CBIELTK…", decimals: 7, pilotCap: "100" }],
   now: new Date(),
 });
 if (!result.ok) {
@@ -76,7 +76,7 @@ if (!result.ok) {
 ```ts
 import { mandateHash, mandateHashBytes } from "@ambit/mandate";
 
-mandateHash(mandate); // "9326518c20cfc2af3c194a5390d638bfaf94f6d662b63d108cef43ca06f1dcfe"
+mandateHash(mandate); // "57d1cc56c7cd0489a7ad98c4048efe4e7495218f58294582a7a1211b2f19c8b2"
 ```
 
 `mandateHash = SHA-256(UTF-8(RFC 8785 canonical JSON))`. The canonical form sorts object keys and

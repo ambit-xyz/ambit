@@ -10,7 +10,7 @@
       "network": "stellar:testnet",
       "assets": [
         {
-          "code": "USDC",
+          "symbol": "USDC",
           "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
           "decimals": 7
         }
@@ -25,7 +25,7 @@
       "network": "stellar:pubnet",
       "assets": [
         {
-          "code": "USDC",
+          "symbol": "USDC",
           "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
           "decimals": 7,
           "pilotCap": "100"
@@ -38,13 +38,13 @@
       "fixture": "valid/basic.json",
       "compiled": {
         "account": "CAWPGCR6NZXBN6HZ6A437EUGKWMEBC576SQFL2I666NUZWK2RCG53X7V",
-        "mandateHash": "9326518c20cfc2af3c194a5390d638bfaf94f6d662b63d108cef43ca06f1dcfe",
+        "mandateHash": "57d1cc56c7cd0489a7ad98c4048efe4e7495218f58294582a7a1211b2f19c8b2",
         "rule": {
           "contextType": {
             "type": "CallContract",
             "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
           },
-          "name": "ambit:9326518c",
+          "name": "ambit:57d1cc56",
           "validUntil": 1725760,
           "signers": [
             {
@@ -56,7 +56,7 @@
           "policies": ["CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ"]
         },
         "ambitPolicyParams": {
-          "mandateHash": "9326518c20cfc2af3c194a5390d638bfaf94f6d662b63d108cef43ca06f1dcfe",
+          "mandateHash": "57d1cc56c7cd0489a7ad98c4048efe4e7495218f58294582a7a1211b2f19c8b2",
           "maxPerPayment": "200000000",
           "payees": [
             "GCIH3MURWFMXVT6IDMJLGMJETA5C7YRFIJ6ETUJL372UCJAVU35VN7RI",
@@ -74,13 +74,13 @@
       "fixture": "valid/mainnet-at-pilot-cap-contract-payee.json",
       "compiled": {
         "account": "CAWPGCR6NZXBN6HZ6A437EUGKWMEBC576SQFL2I666NUZWK2RCG53X7V",
-        "mandateHash": "eab80830fbf61f8ae11925fbe3c46f1650fdeba1467fd8d7653bfef0dfeedb7e",
+        "mandateHash": "9b298aa9df547d469598e1a0e9cc98b5b03728bbba9bc81219bf9b1e46cdc9eb",
         "rule": {
           "contextType": {
             "type": "CallContract",
             "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75"
           },
-          "name": "ambit:eab80830",
+          "name": "ambit:9b298aa9",
           "validUntil": 1725760,
           "signers": [
             {
@@ -92,7 +92,7 @@
           "policies": ["CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ"]
         },
         "ambitPolicyParams": {
-          "mandateHash": "eab80830fbf61f8ae11925fbe3c46f1650fdeba1467fd8d7653bfef0dfeedb7e",
+          "mandateHash": "9b298aa9df547d469598e1a0e9cc98b5b03728bbba9bc81219bf9b1e46cdc9eb",
           "maxPerPayment": "1000000000",
           "payees": ["CADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQP5KR"]
         },
@@ -107,13 +107,13 @@
       "fixture": "valid/smallest-amount-no-valid-from.json",
       "compiled": {
         "account": "CAWPGCR6NZXBN6HZ6A437EUGKWMEBC576SQFL2I666NUZWK2RCG53X7V",
-        "mandateHash": "8283082fc0fc73c11b2eecdfc6c358798adc23af5038e10ba1560ba1ca674c76",
+        "mandateHash": "2525308119caac09489318a37a02a068f636099d5bb32e684693fafa237d90a8",
         "rule": {
           "contextType": {
             "type": "CallContract",
             "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
           },
-          "name": "ambit:8283082f",
+          "name": "ambit:25253081",
           "validUntil": 1725760,
           "signers": [
             {
@@ -125,7 +125,7 @@
           "policies": ["CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ"]
         },
         "ambitPolicyParams": {
-          "mandateHash": "8283082fc0fc73c11b2eecdfc6c358798adc23af5038e10ba1560ba1ca674c76",
+          "mandateHash": "2525308119caac09489318a37a02a068f636099d5bb32e684693fafa237d90a8",
           "maxPerPayment": "1",
           "payees": [
             "GCIH3MURWFMXVT6IDMJLGMJETA5C7YRFIJ6ETUJL372UCJAVU35VN7RI",
@@ -143,13 +143,13 @@
       "fixture": "valid/unicode-description.json",
       "compiled": {
         "account": "CAWPGCR6NZXBN6HZ6A437EUGKWMEBC576SQFL2I666NUZWK2RCG53X7V",
-        "mandateHash": "cf0ea8028b8695605b144d5f0ac71f9ee7cba8ac08e9e921d38dee812ecdd08b",
+        "mandateHash": "f0f267b3e2d0ab3d67c6db6e8174a36eca617e32337def3092053fc969f68533",
         "rule": {
           "contextType": {
             "type": "CallContract",
             "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
           },
-          "name": "ambit:cf0ea802",
+          "name": "ambit:f0f267b3",
           "validUntil": 1725760,
           "signers": [
             {
@@ -161,7 +161,7 @@
           "policies": ["CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ"]
         },
         "ambitPolicyParams": {
-          "mandateHash": "cf0ea8028b8695605b144d5f0ac71f9ee7cba8ac08e9e921d38dee812ecdd08b",
+          "mandateHash": "f0f267b3e2d0ab3d67c6db6e8174a36eca617e32337def3092053fc969f68533",
           "maxPerPayment": "200000000",
           "payees": [
             "GCIH3MURWFMXVT6IDMJLGMJETA5C7YRFIJ6ETUJL372UCJAVU35VN7RI",

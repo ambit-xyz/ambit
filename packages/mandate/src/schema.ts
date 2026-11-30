@@ -52,9 +52,9 @@ export const mandateSchema = {
     asset: {
       type: "object",
       additionalProperties: false,
-      required: ["code", "contract"],
+      required: ["symbol", "contract"],
       properties: {
-        code: { type: "string", minLength: 1 },
+        symbol: { type: "string", minLength: 1 },
         contract: address,
       },
     },

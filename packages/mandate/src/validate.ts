@@ -63,7 +63,7 @@ const checkAsset = (
 ): MandateError[] => {
   // An asset with no pilot cap is not allowed on a pilot network, so none is used there uncapped.
   if (!asset || (isPilotNetwork(m, profile) && asset.pilotCap === undefined)) {
-    return [mandateError("assetNotSupported", "asset.code")];
+    return [mandateError("assetNotSupported", "asset.symbol")];
   }
   if (m.asset.contract !== asset.contract) {
     return [mandateError("assetContractMismatch", "asset.contract")];
@@ -91,7 +91,7 @@ const checkLimits = (m: Mandate, asset: AssetInfo, profile: ChainProfile): Manda
   if (perPayment > perPeriod) errors.push(mandateError("perPaymentAbovePeriod", "limits"));
   const cap = asset.pilotCap;
   if (cap !== undefined && isPilotNetwork(m, profile) && perPeriod > toBaseUnits(cap, decimals)) {
-    errors.push(mandateError("pilotCap", "limits.maxPerPeriod", { cap, asset: asset.code }));
+    errors.push(mandateError("pilotCap", "limits.maxPerPeriod", { cap, asset: asset.symbol }));
   }
   return errors;
 };
@@ -129,7 +129,7 @@ export const validateMandate = (input: unknown, ctx: ValidationContext): Validat
   const m = input;
   const profile = profileFor(m.network);
   if (!profile) return { ok: false, errors: [mandateError("chainNotSupported", "network")] };
-  const asset = ctx.assets.find((a) => a.code === m.asset.code);
+  const asset = ctx.assets.find((a) => a.symbol === m.asset.symbol);
   const errors = [
     ...(m.network === ctx.network ? [] : [mandateError("networkMismatch", "network")]),
     ...checkAddresses(m, profile),

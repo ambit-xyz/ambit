@@ -1,7 +1,7 @@
 export type ChainId = string;
 
 export type AssetInfo = {
-  code: string;
+  symbol: string;
   contract: string;
   decimals: number;
   /**
@@ -21,7 +21,7 @@ export type Mandate = {
     label: string;
     signer: { type: "ed25519"; publicKey: string };
   };
-  asset: { code: string; contract: string };
+  asset: { symbol: string; contract: string };
   limits: {
     maxPerPayment: string;
     maxPerPeriod: string;

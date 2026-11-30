@@ -93,7 +93,7 @@ CONTEXT = {
         **COMMON,
         "network": "stellar:testnet",
         "assets": [
-            {"code": "USDC", "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", "decimals": 7}
+            {"symbol": "USDC", "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", "decimals": 7}
         ],
     },
     "stellar:pubnet": {
@@ -101,7 +101,7 @@ CONTEXT = {
         "network": "stellar:pubnet",
         "assets": [
             {
-                "code": "USDC",
+                "symbol": "USDC",
                 "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
                 "decimals": 7,
                 "pilotCap": "100",
@@ -113,7 +113,7 @@ CONTEXT = {
 
 def compile_vector(mandate: dict) -> dict:
     ctx = CONTEXT[mandate["network"]]
-    [asset] = [a for a in ctx["assets"] if a["code"] == mandate["asset"]["code"]]
+    [asset] = [a for a in ctx["assets"] if a["symbol"] == mandate["asset"]["symbol"]]
     digest = mandate_hash(mandate)
     seconds = (parse_time(mandate["validUntil"]) - parse_time(NOW)).total_seconds()
     assert seconds == int(seconds), "fixtures use whole seconds"
