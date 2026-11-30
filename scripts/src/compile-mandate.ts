@@ -3,7 +3,7 @@
 //
 //   pnpm compile:mandate                      # lists the fixtures
 //   pnpm compile:mandate basic                # a fixture, by any unique part of its name
-//   pnpm compile:mandate <mandate.json> [--network testnet]
+//   pnpm compile:mandate <mandate.json> [--network stellar:testnet]
 //   pnpm compile:mandate <mandate.json> --ledger 1000000 --now 2026-11-20T00:00:00Z
 //
 // The mandate is a file path or the name of a fixture in `tests/fixtures/mandates/valid/` or
@@ -13,21 +13,21 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { compile } from "@ambit/mandate";
+import { type AssetInfo, compile } from "@ambit/mandate";
 import { rpc } from "@stellar/stellar-sdk";
-import { isNetworkName, loadNetwork, required } from "./network.js";
+import { loadNetwork, type NetworkName, required } from "./network.js";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
-    network: { type: "string", default: "testnet" },
+    network: { type: "string", default: "stellar:testnet" },
     ledger: { type: "string" },
     now: { type: "string" },
   },
 });
 
 const USAGE =
-  "usage: pnpm compile:mandate <fixture name | mandate.json> [--network testnet] [--ledger N --now ISO]";
+  "usage: pnpm compile:mandate <fixture name | mandate.json> [--network stellar:testnet] [--ledger N --now ISO]";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const FIXTURES = resolve(ROOT, "tests/fixtures/mandates");
@@ -66,19 +66,24 @@ if (!file) {
   console.log(`${USAGE}\n\nFixtures in tests/fixtures/mandates/:\n${list(fixtures())}`);
   process.exit(0);
 }
-const network = values.network ?? "testnet";
-if (!isNetworkName(network)) fail(`unknown network: ${network}`);
+// Mandates name networks by CAIP-2 ID. networks.json is still keyed by the older names.
+const CONFIG_KEYS: Record<string, NetworkName> = {
+  "stellar:testnet": "testnet",
+  "stellar:pubnet": "mainnet",
+};
+const network = values.network ?? "stellar:testnet";
+const configKey = CONFIG_KEYS[network] ?? fail(`unknown network: ${network}`);
 if ((values.ledger === undefined) !== (values.now === undefined)) {
   fail("pass --ledger and --now together, or neither to read them from the network");
 }
-const config = loadNetwork(network);
+const config = loadNetwork(configKey);
 
 /** The ledger to count from and its time, given on the command line or read together from RPC. */
 const startingPoint = async (): Promise<{ currentLedger: number; now: Date }> => {
   if (values.ledger !== undefined && values.now !== undefined) {
     return { currentLedger: Number(values.ledger), now: new Date(values.now) };
   }
-  const server = new rpc.Server(required(config.rpcUrl, "rpcUrl", network));
+  const server = new rpc.Server(required(config.rpcUrl, "rpcUrl", configKey));
   const latest = await server.getLatestLedger();
   return { currentLedger: latest.sequence, now: new Date(Number(latest.closeTime) * 1000) };
 };
@@ -87,14 +92,24 @@ const path = findMandate(file);
 const mandate = JSON.parse(readFileSync(path, "utf8")) as unknown;
 const { currentLedger, now } = await startingPoint();
 
+// Temporary, until networks.json has an asset list. Remove this then and read the list from it.
+const assets: AssetInfo[] = [
+  {
+    symbol: "USDC",
+    contract: required(config.usdcSac, "usdcSac", configKey),
+    decimals: 7,
+    pilotCap: "100",
+  },
+];
+
 const result = compile(mandate, {
   network,
   now,
   currentLedger,
-  usdcSac: required(config.usdcSac, "usdcSac", network),
-  ed25519Verifier: required(config.verifiers.ed25519, "verifiers.ed25519", network),
-  ambitPolicy: required(config.policies.ambitPolicy, "policies.ambitPolicy", network),
-  spendingLimit: required(config.policies.spendingLimit, "policies.spendingLimit", network),
+  assets,
+  ed25519Verifier: required(config.verifiers.ed25519, "verifiers.ed25519", configKey),
+  ambitPolicy: required(config.policies.ambitPolicy, "policies.ambitPolicy", configKey),
+  spendingLimit: required(config.policies.spendingLimit, "policies.spendingLimit", configKey),
 });
 
 const printable = (_: string, value: unknown) => {

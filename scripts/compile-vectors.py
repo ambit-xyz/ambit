@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Expected compile() output for every valid mandate fixture.
+"""Expected hash and compile() output for every valid mandate fixture.
 
-An independent reference for the TypeScript compiler in packages/mandate: Python standard library
-only, no code shared with the package, written from the compile rules in its README. The tests
-compare the compiler against the file this writes, so a bug in the compiler cannot also end up in
-the expected values.
+An independent reference for the TypeScript code in packages/mandate: Python standard library
+only, no code shared with the package, written from the rules in its README. The tests compare
+the TypeScript code against the files this writes, so a bug in it cannot also end up in the
+expected values.
 
-    python3 scripts/compile-vectors.py           # writes tests/fixtures/mandates/compile-vectors.json
-    python3 scripts/compile-vectors.py --check   # fails if the committed file differs
+    python3 scripts/compile-vectors.py           # writes hash-vectors.json and compile-vectors.json
+    python3 scripts/compile-vectors.py --check   # fails if a committed file differs
+
+Both files are in tests/fixtures/mandates/.
 
 Run it after adding or changing a file in tests/fixtures/mandates/valid/.
 """
@@ -22,7 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests/fixtures/mandates"
-OUT = FIXTURES / "compile-vectors.json"
+COMPILE_OUT = FIXTURES / "compile-vectors.json"
+HASH_OUT = FIXTURES / "hash-vectors.json"
 
 VERSION_ACCOUNT = 6 << 3  # "G"
 VERSION_CONTRACT = 2 << 3  # "C"
@@ -30,7 +33,7 @@ LEDGER_SECONDS = 5
 PERIOD_SECONDS = {"1h": 3600, "1d": 86400, "7d": 7 * 86400, "30d": 30 * 86400}
 
 # Fixed context. The verifier and policy addresses are test values (32 bytes of 1, 2 and 3), not
-# deployments. The mainnet USDC contract is a test value too.
+# deployments. The stellar:pubnet USDC contract is a test value too.
 NOW = "2026-11-20T00:00:00Z"
 CURRENT_LEDGER = 1_000_000
 
@@ -62,8 +65,8 @@ def test_contract(n: int) -> str:
     return strkey_encode(VERSION_CONTRACT, bytes([n]) * 32)
 
 
-def stroops(amount: str) -> str:
-    value = Decimal(amount) * 10**7
+def base_units(amount: str, decimals: int) -> str:
+    value = Decimal(amount) * 10**decimals
     assert value == value.to_integral_value(), amount
     return str(int(value))
 
@@ -86,21 +89,31 @@ COMMON = {
     "spendingLimit": test_contract(3),
 }
 CONTEXT = {
-    "testnet": {
+    "stellar:testnet": {
         **COMMON,
-        "network": "testnet",
-        "usdcSac": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "network": "stellar:testnet",
+        "assets": [
+            {"symbol": "USDC", "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", "decimals": 7}
+        ],
     },
-    "mainnet": {
+    "stellar:pubnet": {
         **COMMON,
-        "network": "mainnet",
-        "usdcSac": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+        "network": "stellar:pubnet",
+        "assets": [
+            {
+                "symbol": "USDC",
+                "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+                "decimals": 7,
+                "pilotCap": "100",
+            }
+        ],
     },
 }
 
 
 def compile_vector(mandate: dict) -> dict:
     ctx = CONTEXT[mandate["network"]]
+    [asset] = [a for a in ctx["assets"] if a["symbol"] == mandate["asset"]["symbol"]]
     digest = mandate_hash(mandate)
     seconds = (parse_time(mandate["validUntil"]) - parse_time(NOW)).total_seconds()
     assert seconds == int(seconds), "fixtures use whole seconds"
@@ -126,49 +139,53 @@ def compile_vector(mandate: dict) -> dict:
         },
         "ambitPolicyParams": {
             "mandateHash": digest,
-            "maxPerPayment": stroops(limits["maxPerPayment"]),
+            "maxPerPayment": base_units(limits["maxPerPayment"], asset["decimals"]),
             "payees": mandate["payees"],
         },
         "spendingLimitPolicy": ctx["spendingLimit"],
         "spendingLimitParams": {
-            "spendingLimit": stroops(limits["maxPerPeriod"]),
+            "spendingLimit": base_units(limits["maxPerPeriod"], asset["decimals"]),
             "periodLedgers": PERIOD_SECONDS[limits["period"]] // LEDGER_SECONDS,
         },
     }
 
 
-def build() -> str:
-    known = {v["fixture"]: v["sha256"] for v in json.loads((FIXTURES / "hash-vectors.json").read_text())}
+def build() -> dict[Path, str]:
+    hashes = []
     vectors = []
     for path in sorted((FIXTURES / "valid").glob("*.json")):
         name = f"valid/{path.name}"
         mandate = json.loads(path.read_text(encoding="utf-8"))
-        vector = compile_vector(mandate)
-        if name in known:
-            assert vector["mandateHash"] == known[name], f"{name}: hash differs from hash-vectors.json"
-        vectors.append({"fixture": name, "compiled": vector})
-    out = {
+        hashes.append({"fixture": name, "sha256": mandate_hash(mandate)})
+        vectors.append({"fixture": name, "compiled": compile_vector(mandate)})
+    compiled = {
         "_comment": "Expected compile() output for each valid fixture, written by "
-        "scripts/compile-vectors.py. Bytes are hex, stroop amounts are decimal strings. The "
+        "scripts/compile-vectors.py. Bytes are hex, amounts in base units are decimal strings. The "
         "verifier and policy addresses are test values, not deployments.",
         "context": CONTEXT,
         "vectors": vectors,
     }
-    return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+    dump = lambda value: json.dumps(value, indent=2, ensure_ascii=False) + "\n"
+    return {HASH_OUT: dump(hashes), COMPILE_OUT: dump(compiled)}
 
 
 def main() -> int:
-    text = build()
+    files = build()
     if "--check" in sys.argv[1:]:
-        current = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
-        # The committed file is formatted by Biome, so compare data, not text.
-        if json.loads(current or "null") != json.loads(text):
-            print(f"{OUT.relative_to(ROOT)} is out of date. Run scripts/compile-vectors.py.")
-            return 1
-        print(f"{OUT.relative_to(ROOT)} is up to date ({len(json.loads(text)['vectors'])} vectors).")
-        return 0
-    OUT.write_text(text, encoding="utf-8")
-    print(f"wrote {OUT.relative_to(ROOT)}")
+        stale = []
+        for path, text in files.items():
+            current = path.read_text(encoding="utf-8") if path.exists() else "null"
+            # The committed files are formatted by Biome, so compare data, not text.
+            if json.loads(current) != json.loads(text):
+                stale.append(path)
+        for path in stale:
+            print(f"{path.relative_to(ROOT)} is out of date. Run scripts/compile-vectors.py.")
+        if not stale:
+            print(f"vectors are up to date ({len(json.loads(files[HASH_OUT]))} fixtures).")
+        return 1 if stale else 0
+    for path, text in files.items():
+        path.write_text(text, encoding="utf-8")
+        print(f"wrote {path.relative_to(ROOT)}")
     return 0
 
 

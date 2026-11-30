@@ -1,18 +1,17 @@
-// Amounts are decimal strings. On-chain they are i128 in stroops: 1 unit = 10^7 stroops.
+// Amounts are decimal strings. On-chain they are integers in the asset's base unit, for example
+// stroops on Stellar (1 unit = 10^7 stroops). The number of decimals comes from the asset.
 
-export const DECIMALS = 7;
-
-/** Largest amount the contracts can hold: `i128::MAX` stroops. */
-export const I128_MAX = 2n ** 127n - 1n;
-
-/** Up to 7 decimals, no sign, no exponent, no leading zeros ("0.5" is fine, "00.5" is not). */
-export const AMOUNT_PATTERN = "^(0|[1-9][0-9]*)(\\.[0-9]{1,7})?$";
+export const AMOUNT_PATTERN = "^(0|[1-9][0-9]*)(\\.[0-9]+)?$";
 
 const AMOUNT_REGEX = new RegExp(AMOUNT_PATTERN);
 
-/** Converts "12.5" to 125000000n. Exact, no floating point. Throws on an invalid amount. */
-export const toStroops = (amount: string): bigint => {
+export const decimalsOf = (amount: string): number => amount.split(".")[1]?.length ?? 0;
+
+export const toBaseUnits = (amount: string, decimals: number): bigint => {
   if (!AMOUNT_REGEX.test(amount)) throw new Error(`invalid amount: ${amount}`);
+  if (decimalsOf(amount) > decimals) {
+    throw new Error(`more than ${decimals} decimals: ${amount}`);
+  }
   const [whole = "0", fraction = ""] = amount.split(".");
-  return BigInt(whole) * 10n ** BigInt(DECIMALS) + BigInt(fraction.padEnd(DECIMALS, "0"));
+  return BigInt(whole) * 10n ** BigInt(decimals) + BigInt(fraction.padEnd(decimals, "0") || "0");
 };

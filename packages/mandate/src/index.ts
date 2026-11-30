@@ -1,8 +1,10 @@
 /** Mandate format version. */
 export const MANDATE_VERSION = "ambit-mandate/0";
 
-export { DECIMALS, I128_MAX, toStroops } from "./amount.js";
+export { toBaseUnits } from "./amount.js";
 export { canonicalize } from "./canonical.js";
+export { CHAIN_ID_PATTERN, type ChainProfile, profileFor } from "./chains/profile.js";
+export { stellarProfile } from "./chains/stellar.js";
 export {
   type AmbitPolicyParams,
   type CompileContext,
@@ -22,12 +24,10 @@ export {
 export { type ErrorCode, type MandateError, MESSAGES } from "./errors.js";
 export { mandateHash, mandateHashBytes } from "./hash.js";
 export { mandateSchema } from "./schema.js";
-export { accountPublicKey, isAccountAddress, isContractAddress } from "./strkey.js";
-export type { Mandate, Network, Period } from "./types.js";
+export type { AssetInfo, ChainId, Mandate, Period } from "./types.js";
 export {
   MAX_PAYEES,
   MAX_VALID_DAYS,
-  PILOT_CAP_STROOPS,
   type ValidationContext,
   type ValidationResult,
   validateMandate,

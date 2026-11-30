@@ -1,7 +1,9 @@
 # @ambit/mandate
 
 The `ambit-mandate/0` format: JSON Schema, validator, error codes, hash and compiler. No network
-or file code, runs in the browser and in Node.
+or file code, runs in the browser and in Node. The format does not depend on a chain: what an
+address or an amount looks like on a given chain comes from a chain profile. Stellar is the only
+profile.
 
 ## Example
 
@@ -9,7 +11,7 @@ or file code, runs in the browser and in Node.
 {
   "version": "ambit-mandate/0",
   "id": "research-agent-dec",
-  "network": "testnet",
+  "network": "stellar:testnet",
   "account": "CAWPGCR6NZXBN6HZ6A437EUGKWMEBC576SQFL2I666NUZWK2RCG53X7V",
   "agent": {
     "label": "research-agent",
@@ -19,7 +21,7 @@ or file code, runs in the browser and in Node.
     }
   },
   "asset": {
-    "code": "USDC",
+    "symbol": "USDC",
     "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
   },
   "limits": { "maxPerPayment": "20", "maxPerPeriod": "100", "period": "1d" },
@@ -38,12 +40,20 @@ of December. More examples: `tests/fixtures/mandates/valid/`.
 
 ## Rules
 
-- Amounts are decimal strings with at most 7 decimals, never JSON numbers, and at most
-  `i128::MAX` stroops.
+- `network` is a CAIP-2 chain ID: `stellar:testnet` or `stellar:pubnet`. Its namespace picks the
+  chain profile. An unknown namespace or reference is `chainNotSupported`.
+- `asset` must be one of the assets the network supports, passed in as `assets` from the network
+  config (`assetNotSupported`), with that asset's contract (`assetContractMismatch`). No asset is
+  built in.
+- Amounts are decimal strings, never JSON numbers, with at most the asset's decimals and at most
+  the profile's largest amount. Stellar: at most `i128::MAX` base units.
+- Addresses are checked by the profile. Stellar: `account` and `asset.contract` are C-addresses,
+  the agent key is an ed25519 G-address.
 - Unknown fields are an error, so a typo cannot silently drop a limit.
-- `payees`: 1 to 20 unique G- or C-addresses, not the account itself.
+- `payees`: 1 to 20 unique addresses, not the account itself. Stellar: G- or C-addresses.
 - `validUntil` is after now and after `validFrom`, and at most 366 days ahead.
-- On mainnet, `maxPerPeriod` is at most 100 during the pilot.
+- On a profile's pilot networks (Stellar: `stellar:pubnet`), `maxPerPeriod` is at most the
+  asset's `pilotCap`. An asset without a `pilotCap` is not allowed there.
 
 ## Usage
 
@@ -51,8 +61,9 @@ of December. More examples: `tests/fixtures/mandates/valid/`.
 import { validateMandate } from "@ambit/mandate";
 
 const result = validateMandate(JSON.parse(text), {
-  network: "testnet",
-  usdcSac: config.testnet.usdcSac, // from config/networks.json
+  network: "stellar:testnet",
+  // From the network config: every asset the network supports.
+  assets: [{ symbol: "USDC", contract: "CBIELTK…", decimals: 7, pilotCap: "100" }],
   now: new Date(),
 });
 if (!result.ok) {
@@ -65,7 +76,7 @@ if (!result.ok) {
 ```ts
 import { mandateHash, mandateHashBytes } from "@ambit/mandate";
 
-mandateHash(mandate); // "803594ff35a70fcc3ca89feb8a54c2adf302354e3358d72c875757365dcc077d"
+mandateHash(mandate); // "57d1cc56c7cd0489a7ad98c4048efe4e7495218f58294582a7a1211b2f19c8b2"
 ```
 
 `mandateHash = SHA-256(UTF-8(RFC 8785 canonical JSON))`. The canonical form sorts object keys and
@@ -78,8 +89,8 @@ Fixed vectors: `tests/fixtures/mandates/hash-vectors.json`.
 
 ## Compile
 
-`compile` validates a mandate and turns it into the parameters of the two owner calls that
-install it on the smart account:
+`compile` validates a mandate for a `stellar:` network and turns it into the parameters of the
+two owner calls that install it on the smart account:
 
 1. `add_context_rule(rule.contextType, rule.name, rule.validUntil, rule.signers, { [rule.policies[0]]: ambitPolicyParams })`
 2. `add_policy(ruleId, spendingLimitPolicy, spendingLimitParams)`, where `ruleId` is what call 1
@@ -92,10 +103,10 @@ install it on the smart account:
 import { compile } from "@ambit/mandate";
 
 const result = compile(JSON.parse(text), {
-  network: "testnet",
+  network: "stellar:testnet",
   now: ledger.closeTime, // the time of `currentLedger`
   currentLedger: ledger.sequence,
-  usdcSac: config.testnet.usdcSac, // all addresses from config/networks.json
+  assets, // as for validateMandate. All addresses come from config/networks.json
   ed25519Verifier: config.testnet.verifiers.ed25519,
   ambitPolicy: config.testnet.policies.ambitPolicy,
   spendingLimit: config.testnet.policies.spendingLimit,
@@ -110,7 +121,7 @@ const { rule, ambitPolicyParams, spendingLimitPolicy, spendingLimitParams } = re
 | `agent.signer.publicKey`                        | `rule.signers`: `External(ed25519Verifier, 32-byte public key)`                          |
 | `validUntil`                                    | `rule.validUntil`: `currentLedger + ceil((validUntil - now) / 5 s)`                      |
 | mandate hash                                    | `rule.name`: `ambit:` + first 8 hex characters (14 bytes, limit 20)                      |
-| mandate hash, `maxPerPayment`, `payees`         | `ambitPolicyParams`, amounts in stroops (`bigint`)                                       |
+| mandate hash, `maxPerPayment`, `payees`         | `ambitPolicyParams`, amounts in the asset's base units (`bigint`)                        |
 | `maxPerPeriod`, `period`                        | `spendingLimitParams`, period `1h` 720, `1d` 17,280, `7d` 120,960, `30d` 518,400 ledgers |
 | `id`, `description`, `agent.label`, `validFrom` | not on-chain                                                                             |
 
@@ -123,28 +134,29 @@ but not fixed, so `rule.validUntil` and the period are approximate, and rounding
 ledger past the written end date. An invalid context (negative ledger, a G-address where a
 contract is expected) throws.
 
-Expected outputs for the valid fixtures: `tests/fixtures/mandates/compile-vectors.json`, computed
-outside this code.
+Expected hashes and outputs for the valid fixtures: `tests/fixtures/mandates/hash-vectors.json` and
+`compile-vectors.json`, written by `scripts/compile-vectors.py`, outside this code.
 
 ## Error codes
 
-| Code                    | Message                                                                      |
-| ----------------------- | ---------------------------------------------------------------------------- |
-| `schema`                | Field `x` is missing or has the wrong type.                                  |
-| `unknownField`          | Field `x` is not part of the mandate format.                                 |
-| `invalidAddress`        | Field `x` is not a valid Stellar address.                                    |
-| `networkMismatch`       | This mandate is for another network.                                         |
-| `amountNotPositive`     | Field `x` must be more than 0.                                               |
-| `amountTooLarge`        | Field `x` is larger than the contracts can hold.                             |
-| `perPaymentAbovePeriod` | The cap per payment is larger than the cap per period.                       |
-| `pilotCap`              | During the pilot a mandate can allow at most 100 USDC per period on mainnet. |
-| `assetNotSupported`     | Only USDC is supported in this version.                                      |
-| `assetContractMismatch` | This is not the USDC contract for this network.                              |
-| `payeeIsAccount`        | The account cannot pay itself.                                               |
-| `tooManyPayees`         | At most 20 payees per mandate.                                               |
-| `expired`               | The end date is in the past.                                                 |
-| `endBeforeStart`        | The end date is before the start date.                                       |
-| `tooFar`                | The end date is more than a year away.                                       |
-| `duplicateAgent`        | This agent already has an active mandate on this account. Revoke it first.   |
+| Code                    | Message                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `schema`                | Field `x` is missing or has the wrong type.                                                |
+| `unknownField`          | Field `x` is not part of the mandate format.                                               |
+| `invalidAddress`        | Field `x` is not a valid address for this network.                                         |
+| `chainNotSupported`     | This network is not supported.                                                             |
+| `networkMismatch`       | This mandate is for another network.                                                       |
+| `amountNotPositive`     | Field `x` must be more than 0.                                                             |
+| `amountTooLarge`        | Field `x` is larger than the contracts can hold.                                           |
+| `perPaymentAbovePeriod` | The cap per payment is larger than the cap per period.                                     |
+| `pilotCap`              | During the pilot a mandate can allow at most `cap` `asset` per period on the main network. |
+| `assetNotSupported`     | This asset is not supported on this network.                                               |
+| `assetContractMismatch` | This is not the contract of this asset on this network.                                    |
+| `payeeIsAccount`        | The account cannot pay itself.                                                             |
+| `tooManyPayees`         | At most 20 payees per mandate.                                                             |
+| `expired`               | The end date is in the past.                                                               |
+| `endBeforeStart`        | The end date is before the start date.                                                     |
+| `tooFar`                | The end date is more than a year away.                                                     |
+| `duplicateAgent`        | This agent already has an active mandate on this account. Revoke it first.                 |
 
 `duplicateAgent` needs chain data, so this package defines it but does not produce it.

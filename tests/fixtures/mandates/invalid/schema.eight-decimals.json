@@ -1,7 +1,7 @@
 {
   "version": "ambit-mandate/0",
   "id": "research-agent-dec",
-  "network": "testnet",
+  "network": "stellar:testnet",
   "account": "CAWPGCR6NZXBN6HZ6A437EUGKWMEBC576SQFL2I666NUZWK2RCG53X7V",
   "agent": {
     "label": "research-agent",
@@ -11,7 +11,7 @@
     }
   },
   "asset": {
-    "code": "USDC",
+    "symbol": "USDC",
     "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
   },
   "limits": {

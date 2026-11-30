@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { describe, expect, it } from "vitest";
-import { I128_MAX } from "./amount.js";
 import {
   type CompileContext,
   type CompiledMandate,
@@ -20,7 +19,7 @@ const read = (path: string): unknown =>
 
 type JsonContext = Omit<CompileContext, "now"> & { now: string };
 type Vectors = {
-  context: Record<"testnet" | "mainnet", JsonContext>;
+  context: Record<string, JsonContext>;
   vectors: { fixture: string; compiled: unknown }[];
 };
 
@@ -29,8 +28,8 @@ type Vectors = {
 const { context, vectors } = read("compile-vectors.json") as Vectors;
 
 const ctxFor = (mandate: unknown): CompileContext => {
-  const network = (mandate as { network?: string }).network === "mainnet" ? "mainnet" : "testnet";
-  const { now, ...rest } = context[network];
+  const given = (mandate as { network?: string }).network ?? "";
+  const { now, ...rest } = (context[given] ?? context["stellar:testnet"]) as JsonContext;
   return { ...rest, now: new Date(now) };
 };
 
@@ -129,6 +128,14 @@ describe("stroops", () => {
     expect(out.spendingLimitParams.spendingLimit).toBe(stroops);
   });
 
+  it("converts with the asset's decimals, not a fixed 7", () => {
+    const ctx = ctxFor(basic);
+    const sixDecimals = { ...ctx, assets: ctx.assets.map((a) => ({ ...a, decimals: 6 })) };
+    const out = compiled(withLimits({ maxPerPayment: "12.5", maxPerPeriod: "100" }), sixDecimals);
+    expect(out.ambitPolicyParams.maxPerPayment).toBe(12_500_000n);
+    expect(out.spendingLimitParams.spendingLimit).toBe(100_000_000n);
+  });
+
   it("refuses 8 decimals", () => {
     expect(errorCodes(withLimits({ maxPerPayment: "0.00000001" }))).toEqual(["schema"]);
   });
@@ -137,7 +144,7 @@ describe("stroops", () => {
     const max = "17014118346046923173168730371588.4105727"; // i128::MAX / 10^7
     const out = compiled(withLimits({ maxPerPayment: "9007199254740993", maxPerPeriod: max }));
     expect(out.ambitPolicyParams.maxPerPayment).toBe(90_071_992_547_409_930_000_000n);
-    expect(out.spendingLimitParams.spendingLimit).toBe(I128_MAX);
+    expect(out.spendingLimitParams.spendingLimit).toBe(2n ** 127n - 1n);
   });
 
   it("refuses amounts above i128::MAX stroops", () => {
