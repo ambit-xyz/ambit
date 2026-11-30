@@ -3,19 +3,16 @@ import { decimalsOf, toBaseUnits } from "./amount.js";
 import { type ChainProfile, profileFor, splitChainId } from "./chains/profile.js";
 import { type MandateError, mandateError } from "./errors.js";
 import { mandateSchema } from "./schema.js";
-import type { ChainId, Mandate } from "./types.js";
+import type { AssetInfo, ChainId, Mandate } from "./types.js";
 
 export const MAX_PAYEES = 20;
 export const MAX_VALID_DAYS = 366;
-/** Largest `maxPerPeriod` on a profile's pilot networks during the pilot, in USDC. */
-export const PILOT_CAP = "100";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What the validator needs from outside. Passed in so the package has no network or file code. */
 export type ValidationContext = {
   network: ChainId;
-  /** The USDC contract for `network`, from the network config. On Stellar, its asset contract. */
-  usdcContract: string;
+  assets: readonly AssetInfo[];
   now: Date;
 };
 
@@ -56,18 +53,27 @@ const checkAddresses = (m: Mandate, profile: ChainProfile): MandateError[] => {
   return errors;
 };
 
-const checkAsset = (m: Mandate, ctx: ValidationContext): MandateError[] => {
-  if (m.asset.code !== "USDC") return [mandateError("assetNotSupported", "asset.code")];
-  if (m.asset.contract !== ctx.usdcContract) {
+const isPilotNetwork = (m: Mandate, profile: ChainProfile) =>
+  profile.pilotNetworks.includes(splitChainId(m.network)?.reference ?? "");
+
+const checkAsset = (
+  m: Mandate,
+  asset: AssetInfo | undefined,
+  profile: ChainProfile,
+): MandateError[] => {
+  // An asset with no pilot cap is not allowed on a pilot network, so none is used there uncapped.
+  if (!asset || (isPilotNetwork(m, profile) && asset.pilotCap === undefined)) {
+    return [mandateError("assetNotSupported", "asset.code")];
+  }
+  if (m.asset.contract !== asset.contract) {
     return [mandateError("assetContractMismatch", "asset.contract")];
   }
   return [];
 };
 
-const checkLimits = (m: Mandate, profile: ChainProfile): MandateError[] => {
-  const { decimals, maxBaseUnits } = profile;
-  // The schema accepts any number of decimals. More than the chain's base unit can hold is still a
-  // shape error, and the other checks cannot convert such an amount.
+const checkLimits = (m: Mandate, asset: AssetInfo, profile: ChainProfile): MandateError[] => {
+  const { decimals } = asset;
+  const { maxBaseUnits } = profile;
   const tooPrecise = (["maxPerPayment", "maxPerPeriod"] as const)
     .filter((field) => decimalsOf(m.limits[field]) > decimals)
     .map((field) => mandateError("schema", `limits.${field}`));
@@ -83,9 +89,9 @@ const checkLimits = (m: Mandate, profile: ChainProfile): MandateError[] => {
   }
   if (perPeriod > maxBaseUnits) errors.push(mandateError("amountTooLarge", "limits.maxPerPeriod"));
   if (perPayment > perPeriod) errors.push(mandateError("perPaymentAbovePeriod", "limits"));
-  const reference = splitChainId(m.network)?.reference ?? "";
-  if (profile.pilotNetworks.includes(reference) && perPeriod > toBaseUnits(PILOT_CAP, decimals)) {
-    errors.push(mandateError("pilotCap", "limits.maxPerPeriod"));
+  const cap = asset.pilotCap;
+  if (cap !== undefined && isPilotNetwork(m, profile) && perPeriod > toBaseUnits(cap, decimals)) {
+    errors.push(mandateError("pilotCap", "limits.maxPerPeriod", { cap, asset: asset.code }));
   }
   return errors;
 };
@@ -123,11 +129,13 @@ export const validateMandate = (input: unknown, ctx: ValidationContext): Validat
   const m = input;
   const profile = profileFor(m.network);
   if (!profile) return { ok: false, errors: [mandateError("chainNotSupported", "network")] };
+  const asset = ctx.assets.find((a) => a.code === m.asset.code);
   const errors = [
     ...(m.network === ctx.network ? [] : [mandateError("networkMismatch", "network")]),
     ...checkAddresses(m, profile),
-    ...checkAsset(m, ctx),
-    ...checkLimits(m, profile),
+    ...checkAsset(m, asset, profile),
+    // Amounts are in the asset's base unit, so they cannot be checked without a known asset.
+    ...(asset ? checkLimits(m, asset, profile) : []),
     ...checkPayees(m),
     ...checkDates(m, ctx),
   ];

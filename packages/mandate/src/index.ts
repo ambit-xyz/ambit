@@ -24,11 +24,10 @@ export {
 export { type ErrorCode, type MandateError, MESSAGES } from "./errors.js";
 export { mandateHash, mandateHashBytes } from "./hash.js";
 export { mandateSchema } from "./schema.js";
-export type { ChainId, Mandate, Period } from "./types.js";
+export type { AssetInfo, ChainId, Mandate, Period } from "./types.js";
 export {
   MAX_PAYEES,
   MAX_VALID_DAYS,
-  PILOT_CAP,
   type ValidationContext,
   type ValidationResult,
   validateMandate,

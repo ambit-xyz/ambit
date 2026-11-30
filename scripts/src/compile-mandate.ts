@@ -13,7 +13,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { compile } from "@ambit/mandate";
+import { type AssetInfo, compile } from "@ambit/mandate";
 import { rpc } from "@stellar/stellar-sdk";
 import { loadNetwork, type NetworkName, required } from "./network.js";
 
@@ -92,11 +92,21 @@ const path = findMandate(file);
 const mandate = JSON.parse(readFileSync(path, "utf8")) as unknown;
 const { currentLedger, now } = await startingPoint();
 
+// Temporary, until networks.json has an asset list. Remove this then and read the list from it.
+const assets: AssetInfo[] = [
+  {
+    code: "USDC",
+    contract: required(config.usdcSac, "usdcSac", configKey),
+    decimals: 7,
+    pilotCap: "100",
+  },
+];
+
 const result = compile(mandate, {
   network,
   now,
   currentLedger,
-  usdcContract: required(config.usdcSac, "usdcSac", configKey),
+  assets,
   ed25519Verifier: required(config.verifiers.ed25519, "verifiers.ed25519", configKey),
   ambitPolicy: required(config.policies.ambitPolicy, "policies.ambitPolicy", configKey),
   spendingLimit: required(config.policies.spendingLimit, "policies.spendingLimit", configKey),

@@ -65,8 +65,8 @@ def test_contract(n: int) -> str:
     return strkey_encode(VERSION_CONTRACT, bytes([n]) * 32)
 
 
-def stroops(amount: str) -> str:
-    value = Decimal(amount) * 10**7
+def base_units(amount: str, decimals: int) -> str:
+    value = Decimal(amount) * 10**decimals
     assert value == value.to_integral_value(), amount
     return str(int(value))
 
@@ -92,18 +92,28 @@ CONTEXT = {
     "stellar:testnet": {
         **COMMON,
         "network": "stellar:testnet",
-        "usdcContract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "assets": [
+            {"code": "USDC", "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA", "decimals": 7}
+        ],
     },
     "stellar:pubnet": {
         **COMMON,
         "network": "stellar:pubnet",
-        "usdcContract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+        "assets": [
+            {
+                "code": "USDC",
+                "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+                "decimals": 7,
+                "pilotCap": "100",
+            }
+        ],
     },
 }
 
 
 def compile_vector(mandate: dict) -> dict:
     ctx = CONTEXT[mandate["network"]]
+    [asset] = [a for a in ctx["assets"] if a["code"] == mandate["asset"]["code"]]
     digest = mandate_hash(mandate)
     seconds = (parse_time(mandate["validUntil"]) - parse_time(NOW)).total_seconds()
     assert seconds == int(seconds), "fixtures use whole seconds"
@@ -129,12 +139,12 @@ def compile_vector(mandate: dict) -> dict:
         },
         "ambitPolicyParams": {
             "mandateHash": digest,
-            "maxPerPayment": stroops(limits["maxPerPayment"]),
+            "maxPerPayment": base_units(limits["maxPerPayment"], asset["decimals"]),
             "payees": mandate["payees"],
         },
         "spendingLimitPolicy": ctx["spendingLimit"],
         "spendingLimitParams": {
-            "spendingLimit": stroops(limits["maxPerPeriod"]),
+            "spendingLimit": base_units(limits["maxPerPeriod"], asset["decimals"]),
             "periodLedgers": PERIOD_SECONDS[limits["period"]] // LEDGER_SECONDS,
         },
     }
@@ -150,7 +160,7 @@ def build() -> dict[Path, str]:
         vectors.append({"fixture": name, "compiled": compile_vector(mandate)})
     compiled = {
         "_comment": "Expected compile() output for each valid fixture, written by "
-        "scripts/compile-vectors.py. Bytes are hex, stroop amounts are decimal strings. The "
+        "scripts/compile-vectors.py. Bytes are hex, amounts in base units are decimal strings. The "
         "verifier and policy addresses are test values, not deployments.",
         "context": CONTEXT,
         "vectors": vectors,

@@ -26,8 +26,7 @@ describe("profileFor", () => {
 });
 
 describe("Stellar profile", () => {
-  it("has the Stellar base unit and limits", () => {
-    expect(stellarProfile.decimals).toBe(7);
+  it("has the Stellar limits", () => {
     expect(stellarProfile.maxBaseUnits).toBe(2n ** 127n - 1n);
     expect(stellarProfile.pilotNetworks).toEqual(["pubnet"]);
   });

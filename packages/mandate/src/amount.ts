@@ -1,5 +1,5 @@
 // Amounts are decimal strings. On-chain they are integers in the asset's base unit, for example
-// stroops on Stellar (1 USDC = 10^7). The number of decimals comes from the chain profile.
+// stroops on Stellar (1 unit = 10^7 stroops). The number of decimals comes from the asset.
 
 export const AMOUNT_PATTERN = "^(0|[1-9][0-9]*)(\\.[0-9]+)?$";
 

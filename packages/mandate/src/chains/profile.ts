@@ -13,10 +13,8 @@ export type ChainProfile = {
   networks: readonly string[];
   /** References where the pilot cap applies. */
   pilotNetworks: readonly string[];
-  decimals: number;
   /** Largest amount the chain's contracts can hold, in base units. */
   maxBaseUnits: bigint;
-  /** A smart account or asset contract address. */
   isAccount(address: string): boolean;
   isSigner(type: string, key: string): boolean;
   isPayee(address: string): boolean;
@@ -30,7 +28,6 @@ export const splitChainId = (id: string): { namespace: string; reference: string
   return { namespace, reference };
 };
 
-/** The profile for a CAIP-2 ID, or null if its namespace or reference is not supported. */
 export const profileFor = (id: ChainId): ChainProfile | null => {
   const parts = splitChainId(id);
   if (!parts) return null;

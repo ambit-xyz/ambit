@@ -1,7 +1,17 @@
 export type ChainId = string;
+
+export type AssetInfo = {
+  code: string;
+  contract: string;
+  decimals: number;
+  /**
+   * An asset with no `pilotCap` cannot be used on a pilot
+   * network at all.
+   */
+  pilotCap?: string;
+};
 export type Period = "1h" | "1d" | "7d" | "30d";
 
-/** `ambit-mandate/0`. Field rules are in `schema.ts` and `validate.ts`. */
 export type Mandate = {
   version: "ambit-mandate/0";
   id: string;

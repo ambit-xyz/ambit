@@ -6,15 +6,14 @@
 // `ambit-policy` is the only policy of call 1 so that it runs before the spending limit, which
 // call 2 appends. `ruleId` is returned by call 1, so it is not part of this output.
 //
-// The output is plain data: amounts are bigint stroops, keys and hashes are bytes, addresses are
-// strings.
+// The output is plain data: amounts are bigint base units of the mandate's asset, keys and hashes
+// are bytes, addresses are strings.
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { toBaseUnits } from "./amount.js";
-import { stellarProfile } from "./chains/stellar.js";
 import { accountPublicKey, isContractAddress } from "./chains/stellar-strkey.js";
 import type { MandateError } from "./errors.js";
 import { mandateHashBytes } from "./hash.js";
-import type { Period } from "./types.js";
+import type { AssetInfo, Period } from "./types.js";
 import { type ValidationContext, validateMandate } from "./validate.js";
 
 export const LEDGER_SECONDS = 5;
@@ -127,6 +126,8 @@ export const compile = (input: unknown, ctx: CompileContext): CompileResult => {
   const validated = validateMandate(input, ctx);
   if (!validated.ok) return validated;
   const m = validated.mandate;
+  // The validator only accepts a mandate whose asset is in the context.
+  const asset = ctx.assets.find((a) => a.code === m.asset.code) as AssetInfo;
 
   const hash = mandateHashBytes(m);
   const hashHex = bytesToHex(hash);
@@ -161,12 +162,12 @@ export const compile = (input: unknown, ctx: CompileContext): CompileResult => {
       rule,
       ambitPolicyParams: {
         mandateHash: hash.slice(),
-        maxPerPayment: toBaseUnits(m.limits.maxPerPayment, stellarProfile.decimals),
+        maxPerPayment: toBaseUnits(m.limits.maxPerPayment, asset.decimals),
         payees: [...m.payees],
       },
       spendingLimitPolicy: ctx.spendingLimit,
       spendingLimitParams: {
-        spendingLimit: toBaseUnits(m.limits.maxPerPeriod, stellarProfile.decimals),
+        spendingLimit: toBaseUnits(m.limits.maxPerPeriod, asset.decimals),
         periodLedgers: PERIOD_LEDGERS[m.limits.period],
       },
     },

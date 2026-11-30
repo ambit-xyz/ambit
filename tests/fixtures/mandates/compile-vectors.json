@@ -1,5 +1,5 @@
 {
-  "_comment": "Expected compile() output for each valid fixture, written by scripts/compile-vectors.py. Bytes are hex, stroop amounts are decimal strings. The verifier and policy addresses are test values, not deployments.",
+  "_comment": "Expected compile() output for each valid fixture, written by scripts/compile-vectors.py. Bytes are hex, amounts in base units are decimal strings. The verifier and policy addresses are test values, not deployments.",
   "context": {
     "stellar:testnet": {
       "now": "2026-11-20T00:00:00Z",
@@ -8,7 +8,13 @@
       "ambitPolicy": "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ",
       "spendingLimit": "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3",
       "network": "stellar:testnet",
-      "usdcContract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
+      "assets": [
+        {
+          "code": "USDC",
+          "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+          "decimals": 7
+        }
+      ]
     },
     "stellar:pubnet": {
       "now": "2026-11-20T00:00:00Z",
@@ -17,7 +23,14 @@
       "ambitPolicy": "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ",
       "spendingLimit": "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3",
       "network": "stellar:pubnet",
-      "usdcContract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75"
+      "assets": [
+        {
+          "code": "USDC",
+          "contract": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+          "decimals": 7,
+          "pilotCap": "100"
+        }
+      ]
     }
   },
   "vectors": [

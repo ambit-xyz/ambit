@@ -128,6 +128,14 @@ describe("stroops", () => {
     expect(out.spendingLimitParams.spendingLimit).toBe(stroops);
   });
 
+  it("converts with the asset's decimals, not a fixed 7", () => {
+    const ctx = ctxFor(basic);
+    const sixDecimals = { ...ctx, assets: ctx.assets.map((a) => ({ ...a, decimals: 6 })) };
+    const out = compiled(withLimits({ maxPerPayment: "12.5", maxPerPeriod: "100" }), sixDecimals);
+    expect(out.ambitPolicyParams.maxPerPayment).toBe(12_500_000n);
+    expect(out.spendingLimitParams.spendingLimit).toBe(100_000_000n);
+  });
+
   it("refuses 8 decimals", () => {
     expect(errorCodes(withLimits({ maxPerPayment: "0.00000001" }))).toEqual(["schema"]);
   });

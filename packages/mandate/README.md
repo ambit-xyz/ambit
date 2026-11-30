@@ -42,15 +42,18 @@ of December. More examples: `tests/fixtures/mandates/valid/`.
 
 - `network` is a CAIP-2 chain ID: `stellar:testnet` or `stellar:pubnet`. Its namespace picks the
   chain profile. An unknown namespace or reference is `chainNotSupported`.
-- Amounts are decimal strings, never JSON numbers, with at most the profile's decimals and at
-  most its largest amount. Stellar: 7 decimals (stroops), at most `i128::MAX` stroops.
+- `asset` must be one of the assets the network supports, passed in as `assets` from the network
+  config (`assetNotSupported`), with that asset's contract (`assetContractMismatch`). No asset is
+  built in.
+- Amounts are decimal strings, never JSON numbers, with at most the asset's decimals and at most
+  the profile's largest amount. Stellar: at most `i128::MAX` base units.
 - Addresses are checked by the profile. Stellar: `account` and `asset.contract` are C-addresses,
   the agent key is an ed25519 G-address.
 - Unknown fields are an error, so a typo cannot silently drop a limit.
 - `payees`: 1 to 20 unique addresses, not the account itself. Stellar: G- or C-addresses.
 - `validUntil` is after now and after `validFrom`, and at most 366 days ahead.
-- On a profile's pilot networks (Stellar: `stellar:pubnet`), `maxPerPeriod` is at most 100
-  during the pilot.
+- On a profile's pilot networks (Stellar: `stellar:pubnet`), `maxPerPeriod` is at most the
+  asset's `pilotCap`. An asset without a `pilotCap` is not allowed there.
 
 ## Usage
 
@@ -59,7 +62,8 @@ import { validateMandate } from "@ambit/mandate";
 
 const result = validateMandate(JSON.parse(text), {
   network: "stellar:testnet",
-  usdcContract: config.testnet.usdcSac, // from config/networks.json
+  // From the network config: every asset the network supports.
+  assets: [{ code: "USDC", contract: "CBIELTK…", decimals: 7, pilotCap: "100" }],
   now: new Date(),
 });
 if (!result.ok) {
@@ -102,7 +106,7 @@ const result = compile(JSON.parse(text), {
   network: "stellar:testnet",
   now: ledger.closeTime, // the time of `currentLedger`
   currentLedger: ledger.sequence,
-  usdcContract: config.testnet.usdcSac, // all addresses from config/networks.json
+  assets, // as for validateMandate. All addresses come from config/networks.json
   ed25519Verifier: config.testnet.verifiers.ed25519,
   ambitPolicy: config.testnet.policies.ambitPolicy,
   spendingLimit: config.testnet.policies.spendingLimit,
@@ -117,7 +121,7 @@ const { rule, ambitPolicyParams, spendingLimitPolicy, spendingLimitParams } = re
 | `agent.signer.publicKey`                        | `rule.signers`: `External(ed25519Verifier, 32-byte public key)`                          |
 | `validUntil`                                    | `rule.validUntil`: `currentLedger + ceil((validUntil - now) / 5 s)`                      |
 | mandate hash                                    | `rule.name`: `ambit:` + first 8 hex characters (14 bytes, limit 20)                      |
-| mandate hash, `maxPerPayment`, `payees`         | `ambitPolicyParams`, amounts in stroops (`bigint`)                                       |
+| mandate hash, `maxPerPayment`, `payees`         | `ambitPolicyParams`, amounts in the asset's base units (`bigint`)                        |
 | `maxPerPeriod`, `period`                        | `spendingLimitParams`, period `1h` 720, `1d` 17,280, `7d` 120,960, `30d` 518,400 ledgers |
 | `id`, `description`, `agent.label`, `validFrom` | not on-chain                                                                             |
 
@@ -135,24 +139,24 @@ Expected hashes and outputs for the valid fixtures: `tests/fixtures/mandates/has
 
 ## Error codes
 
-| Code                    | Message                                                                               |
-| ----------------------- | ------------------------------------------------------------------------------------- |
-| `schema`                | Field `x` is missing or has the wrong type.                                           |
-| `unknownField`          | Field `x` is not part of the mandate format.                                          |
-| `invalidAddress`        | Field `x` is not a valid address for this network.                                    |
-| `chainNotSupported`     | This network is not supported.                                                        |
-| `networkMismatch`       | This mandate is for another network.                                                  |
-| `amountNotPositive`     | Field `x` must be more than 0.                                                        |
-| `amountTooLarge`        | Field `x` is larger than the contracts can hold.                                      |
-| `perPaymentAbovePeriod` | The cap per payment is larger than the cap per period.                                |
-| `pilotCap`              | During the pilot a mandate can allow at most 100 USDC per period on the main network. |
-| `assetNotSupported`     | Only USDC is supported in this version.                                               |
-| `assetContractMismatch` | This is not the USDC contract for this network.                                       |
-| `payeeIsAccount`        | The account cannot pay itself.                                                        |
-| `tooManyPayees`         | At most 20 payees per mandate.                                                        |
-| `expired`               | The end date is in the past.                                                          |
-| `endBeforeStart`        | The end date is before the start date.                                                |
-| `tooFar`                | The end date is more than a year away.                                                |
-| `duplicateAgent`        | This agent already has an active mandate on this account. Revoke it first.            |
+| Code                    | Message                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| `schema`                | Field `x` is missing or has the wrong type.                                                |
+| `unknownField`          | Field `x` is not part of the mandate format.                                               |
+| `invalidAddress`        | Field `x` is not a valid address for this network.                                         |
+| `chainNotSupported`     | This network is not supported.                                                             |
+| `networkMismatch`       | This mandate is for another network.                                                       |
+| `amountNotPositive`     | Field `x` must be more than 0.                                                             |
+| `amountTooLarge`        | Field `x` is larger than the contracts can hold.                                           |
+| `perPaymentAbovePeriod` | The cap per payment is larger than the cap per period.                                     |
+| `pilotCap`              | During the pilot a mandate can allow at most `cap` `asset` per period on the main network. |
+| `assetNotSupported`     | This asset is not supported on this network.                                               |
+| `assetContractMismatch` | This is not the contract of this asset on this network.                                    |
+| `payeeIsAccount`        | The account cannot pay itself.                                                             |
+| `tooManyPayees`         | At most 20 payees per mandate.                                                             |
+| `expired`               | The end date is in the past.                                                               |
+| `endBeforeStart`        | The end date is before the start date.                                                     |
+| `tooFar`                | The end date is more than a year away.                                                     |
+| `duplicateAgent`        | This agent already has an active mandate on this account. Revoke it first.                 |
 
 `duplicateAgent` needs chain data, so this package defines it but does not produce it.
