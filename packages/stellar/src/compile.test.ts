@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { type Mandate, validateMandate } from "@ambit/mandate";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { describe, expect, it } from "vitest";
 import {
@@ -10,8 +11,6 @@ import {
   MAX_RULE_SIGNERS,
   PERIOD_LEDGERS,
 } from "./compile.js";
-import type { Mandate } from "./types.js";
-import { validateMandate } from "./validate.js";
 
 const FIXTURES = new URL("../../../tests/fixtures/mandates/", import.meta.url);
 const read = (path: string): unknown =>

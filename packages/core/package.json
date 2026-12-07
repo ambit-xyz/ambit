@@ -2,7 +2,7 @@
   "name": "@ambit/core",
   "version": "0.0.0",
   "private": true,
-  "description": "RPC client, account reader, pre-check, network config.",
+  "description": "Shared types, ChainAdapter interface, network config loader.",
   "type": "module",
   "exports": {
     ".": {

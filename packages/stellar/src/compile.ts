@@ -8,13 +8,17 @@
 //
 // The output is plain data: amounts are bigint base units of the mandate's asset, keys and hashes
 // are bytes, addresses are strings.
+import {
+  type AssetInfo,
+  type MandateError,
+  mandateHashBytes,
+  type Period,
+  toBaseUnits,
+  type ValidationContext,
+  validateMandate,
+} from "@ambit/mandate";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
-import { toBaseUnits } from "./amount.js";
-import { accountPublicKey, isContractAddress } from "./chains/stellar-strkey.js";
-import type { MandateError } from "./errors.js";
-import { mandateHashBytes } from "./hash.js";
-import type { AssetInfo, Period } from "./types.js";
-import { type ValidationContext, validateMandate } from "./validate.js";
+import { StrKey } from "@stellar/stellar-sdk";
 
 export const LEDGER_SECONDS = 5;
 
@@ -104,7 +108,8 @@ const assertContext = (ctx: CompileContext, ledgerSeconds: number) => {
   }
   if (Number.isNaN(ctx.now.getTime())) throw new RangeError("now is not a valid date");
   for (const name of ["ed25519Verifier", "ambitPolicy", "spendingLimit"] as const) {
-    if (!isContractAddress(ctx[name])) throw new TypeError(`${name} is not a contract address`);
+    if (!StrKey.isValidContract(ctx[name]))
+      throw new TypeError(`${name} is not a contract address`);
   }
 };
 
@@ -141,7 +146,7 @@ export const compile = (input: unknown, ctx: CompileContext): CompileResult => {
       {
         type: "External",
         verifier: ctx.ed25519Verifier,
-        publicKey: accountPublicKey(m.agent.signer.publicKey),
+        publicKey: new Uint8Array(StrKey.decodeEd25519PublicKey(m.agent.signer.publicKey)),
       },
     ],
     policies: [ctx.ambitPolicy],

@@ -1,7 +1,7 @@
 // Deploys a new instance of `ambit-policy` from the WASM built in this repo.
 //
 //   stellar contract build
-//   pnpm deploy:policy --network testnet [--source <stellar keys name>] [--write]
+//   pnpm deploy:policy --network stellar:testnet [--source <stellar keys name>] [--write]
 //
 // Every run is a new deployment with a new address. The contract cannot be upgraded, so a new
 // version always means a new address, and existing mandates keep the address they were made with.
@@ -10,22 +10,22 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { createRpc, deployPolicy, getContractWasmHash } from "@ambit/stellar/low-level";
 import { Keypair } from "@stellar/stellar-sdk";
-import { fundWithFriendbot } from "./account.js";
-import { CONFIG_URL, isNetworkName, loadNetwork } from "./network.js";
-import { deployPolicy, getContractWasmHash, readPolicyWasm } from "./policy.js";
+import { fundWithFriendbot } from "./friendbot.js";
+import { CONFIG_URL, loadNetwork, TESTNET } from "./network.js";
+import { readPolicyWasm } from "./policy-wasm.js";
 
 const { values } = parseArgs({
   options: {
-    network: { type: "string", default: "testnet" },
+    network: { type: "string", default: TESTNET },
     source: { type: "string" },
     write: { type: "boolean", default: false },
     replace: { type: "boolean", default: false },
   },
 });
 
-const network = values.network ?? "testnet";
-if (!isNetworkName(network)) throw new Error(`unknown network: ${network}`);
+const network = values.network ?? TESTNET;
 const config = loadNetwork(network);
 const previous = config.policies.ambitPolicy;
 if (values.write && previous && !values.replace) {
@@ -38,7 +38,7 @@ let source: Keypair;
 if (values.source) {
   const secret = execFileSync("stellar", ["keys", "show", values.source], { encoding: "utf8" });
   source = Keypair.fromSecret(secret.trim());
-} else if (network === "testnet") {
+} else if (network === TESTNET) {
   source = Keypair.random();
   await fundWithFriendbot(config, network, source.publicKey());
 } else {
@@ -46,7 +46,7 @@ if (values.source) {
 }
 
 const deployment = await deployPolicy({ network, config, source, wasm: readPolicyWasm() });
-const onChain = await getContractWasmHash(config, network, deployment.address);
+const onChain = await getContractWasmHash(createRpc(config, network), deployment.address);
 if (onChain !== deployment.wasmHash) {
   throw new Error(`on-chain WASM hash ${onChain} does not match ${deployment.wasmHash}`);
 }

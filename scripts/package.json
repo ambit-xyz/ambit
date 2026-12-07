@@ -6,13 +6,14 @@
   "type": "module",
   "scripts": {
     "build": "tsc -b",
-    "deploy:account": "tsx src/deploy-account.ts",
-    "deploy:policy": "tsx src/deploy-policy.ts",
-    "compile:mandate": "tsc -b ../packages/mandate && tsx src/compile-mandate.ts",
-    "test:testnet": "vitest run --config vitest.testnet.config.ts"
+    "deploy:account": "tsc -b && tsx src/deploy-account.ts",
+    "deploy:policy": "tsc -b && tsx src/deploy-policy.ts",
+    "compile:mandate": "tsc -b && tsx src/compile-mandate.ts"
   },
   "dependencies": {
+    "@ambit/core": "workspace:*",
     "@ambit/mandate": "workspace:*",
+    "@ambit/stellar": "workspace:*",
     "@stellar/stellar-sdk": "16.4.1"
   },
   "devDependencies": {

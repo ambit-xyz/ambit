@@ -5,7 +5,7 @@ Deploy and maintenance scripts. Not published. Addresses come from `config/netwo
 ## Deploy a smart account
 
 ```sh
-pnpm deploy:account --network testnet --owner G... [--source <stellar keys identity>]
+pnpm deploy:account --network stellar:testnet --owner G... [--source <stellar keys identity>]
 ```
 
 Deploys the stock OpenZeppelin account build (hash `accountWasmHash`) with one ed25519 owner
@@ -24,7 +24,7 @@ owner.
 
 ```sh
 stellar contract build
-pnpm deploy:policy --network testnet [--source <stellar keys identity>] [--write [--replace]]
+pnpm deploy:policy --network stellar:testnet [--source <stellar keys identity>] [--write [--replace]]
 ```
 
 Uploads `target/wasm32v1-none/release/ambit_policy.wasm` and creates a new instance of it, then
@@ -45,7 +45,7 @@ pnpm compile:mandate expired --ledger 1000000 --now 2026-11-20T00:00:00Z   # off
 pnpm compile:mandate ./my-mandate.json                   # any mandate file
 ```
 
-Runs `compile` from `@ambit/mandate` on a mandate and prints the result: the rule, the
+Runs `compile` from `@ambit/stellar` on a mandate and prints the result: the rule, the
 `ambit-policy` params and the spending-limit params of the two owner calls that would install it,
 or the validation errors (exit code 1). Nothing is sent and no key is needed.
 
@@ -57,9 +57,10 @@ none prints the candidates. With no argument, the script lists every fixture.
 - `--ledger` and `--now` go together. Without them the latest ledger and its close time are read
   from the network's RPC, so `rule.validUntil` counts from the real ledger. With them nothing is
   read from the network and every run gives the same output.
-- `--network` is a CAIP-2 ID, default `stellar:testnet`. Addresses (USDC, verifier, policies)
-  come from that network's entry in `config/networks.json`. `stellar:pubnet` has no addresses
-  there yet, so `--network stellar:pubnet` stops with "not set".
+- `--network` is a CAIP-2 ID, default `stellar:testnet`. The supported assets and the verifier
+  and policy addresses come from that network's entry in `config/networks.json`.
+  `stellar:pubnet` has no addresses there yet, so `--network stellar:pubnet` stops with
+  "not set".
 - A relative file path is taken from the repo root.
 - Bytes print as hex and stroop amounts as decimal strings (20 USDC is `"200000000"`).
 - The mandate package is rebuilt first, so the output reflects the current source.
@@ -72,26 +73,8 @@ python3 scripts/compile-vectors.py --check   # check the committed vectors are c
 ```
 
 Writes `tests/fixtures/mandates/hash-vectors.json` and `compile-vectors.json`: the expected
-mandate hash and `compile()` output of `@ambit/mandate` for every fixture in
+mandate hash (`@ambit/mandate`) and `compile()` output (`@ambit/stellar`) for every fixture in
 `tests/fixtures/mandates/valid/`. It is a second implementation of the hash and compile rules in
 Python's standard library, sharing no code with the package, so the tests compare against values
 the package did not produce. Run it after
 adding or changing a valid fixture, then `pnpm format`.
-
-## Testnet tests
-
-```sh
-pnpm test:testnet
-```
-
-Not part of `pnpm test`, which stays offline. Every run uses fresh keys and a fresh account.
-
-- `account.testnet.test.ts`: deploys an account, checks its WASM hash and the Default rule.
-- `policy.testnet.test.ts`: checks the `ambit-policy` deployment in `config/networks.json`. It
-  installs the policy on a new account next to the stock spending limit, then sends real
-  payments: one inside the mandate goes through, a wrong payee, an amount above the cap and an
-  `approve` are refused with the Ambit error code. The asset is a token the test issues, so no
-  USDC is needed.
-
-A refused payment fails simulation with `Error(Auth, InvalidAction)`. The policy's code
-(for example `9006`) is in the simulation's diagnostic events, read by `contractErrorCodes`.

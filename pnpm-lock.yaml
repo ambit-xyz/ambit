@@ -115,11 +115,32 @@ importers:
         specifier: workspace:*
         version: link:../mandate
 
+  packages/stellar:
+    dependencies:
+      '@ambit/core':
+        specifier: workspace:*
+        version: link:../core
+      '@ambit/mandate':
+        specifier: workspace:*
+        version: link:../mandate
+      '@noble/hashes':
+        specifier: 2.4.0
+        version: 2.4.0
+      '@stellar/stellar-sdk':
+        specifier: 16.4.1
+        version: 16.4.1
+
   scripts:
     dependencies:
+      '@ambit/core':
+        specifier: workspace:*
+        version: link:../packages/core
       '@ambit/mandate':
         specifier: workspace:*
         version: link:../packages/mandate
+      '@ambit/stellar':
+        specifier: workspace:*
+        version: link:../packages/stellar
       '@stellar/stellar-sdk':
         specifier: 16.4.1
         version: 16.4.1
