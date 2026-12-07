@@ -7,7 +7,12 @@
 // a throwaway key is created and funded by friendbot. No secret is written to disk.
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
-import { deployAccount, getAccountWasmHash, getContextRule } from "@ambit/stellar/low-level";
+import {
+  createRpc,
+  deployAccount,
+  getContextRule,
+  getContractWasmHash,
+} from "@ambit/stellar/low-level";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { fundWithFriendbot } from "./friendbot.js";
 import { loadNetwork, TESTNET } from "./network.js";
@@ -40,13 +45,14 @@ if (values.source) {
   throw new Error("--source is required outside testnet");
 }
 
-const { account, txHash } = await deployAccount({
+const { account, txHash, ledger } = await deployAccount({
   network,
   config,
   source,
   ownerPublicKey: owner,
 });
-const wasmHash = await getAccountWasmHash(config, network, account);
-const defaultRule = await getContextRule(config, network, account, 0);
+const rpc = createRpc(config, network);
+const wasmHash = await getContractWasmHash(rpc, account, { minLedger: ledger });
+const defaultRule = await getContextRule(rpc, account, 0, { minLedger: ledger });
 
 console.log(JSON.stringify({ network, account, owner, txHash, wasmHash, defaultRule }, null, 2));

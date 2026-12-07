@@ -1,36 +1,41 @@
 // Helpers whose signatures use Stellar SDK types. For scripts and for code inside this package.
 export {
   type ContextRule,
+  type ContextType,
   type DeployResult,
   decodeContextRule,
   deployAccount,
   ed25519ExternalSigner,
-  getAccountWasmHash,
   getContextRule,
   getContextRulesCount,
+  getContractWasmHash,
+  instanceU32,
   type RuleSigner,
-  simulateView,
 } from "./account.js";
+export { type AccountSigner, type InvokeResult, invoke, signAccountEntry } from "./auth.js";
 export {
-  type AccountSigner,
-  addr,
-  contractErrorCodes,
-  type InvokeResult,
-  i128,
-  invoke,
-  signAccountEntry,
-  struct,
-  sym,
-  u32,
-} from "./auth.js";
-export {
+  type AmbitConfig,
   ambitParams,
   checkPayment,
   deployPolicy,
-  getContractWasmHash,
-  getPolicyConfig,
-  type PolicyConfig,
+  getAmbitConfig,
+  getSpendingLimitData,
   type PolicyDeployment,
+  type SpendingEntry,
+  type SpendingLimitData,
   sha256Hex,
   spendingLimitParams,
 } from "./policy.js";
+export {
+  ChainReadError,
+  type ContractInstance,
+  contractErrorCodes,
+  createRpc,
+  type Ledger,
+  type ReadOptions,
+  type Rpc,
+  type RpcOptions,
+  type RpcServer,
+  type ViewResult,
+} from "./rpc.js";
+export { addr, i128, native, struct, sym, toHex, u32 } from "./scval.js";

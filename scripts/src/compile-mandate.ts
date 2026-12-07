@@ -14,7 +14,7 @@ import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { compile, type StellarNetworkConfig } from "@ambit/stellar";
-import { rpc } from "@stellar/stellar-sdk";
+import { createRpc } from "@ambit/stellar/low-level";
 import { loadNetwork, required, TESTNET } from "./network.js";
 
 const { values, positionals } = parseArgs({
@@ -82,9 +82,8 @@ const startingPoint = async (): Promise<{ currentLedger: number; now: Date }> =>
   if (values.ledger !== undefined && values.now !== undefined) {
     return { currentLedger: Number(values.ledger), now: new Date(values.now) };
   }
-  const server = new rpc.Server(required(config.rpcUrl, "rpcUrl", network));
-  const latest = await server.getLatestLedger();
-  return { currentLedger: latest.sequence, now: new Date(Number(latest.closeTime) * 1000) };
+  const latest = await createRpc(config, network).latestLedger();
+  return { currentLedger: latest.sequence, now: latest.closeTime };
 };
 
 const path = findMandate(file);

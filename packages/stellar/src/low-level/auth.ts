@@ -10,7 +10,6 @@ import {
   BASE_FEE,
   hash,
   type Keypair,
-  nativeToScVal,
   Operation,
   rpc,
   scValToNative,
@@ -19,21 +18,10 @@ import {
 } from "@stellar/stellar-sdk";
 import type { StellarNetworkConfig } from "../network.js";
 import { ed25519ExternalSigner } from "./account.js";
+import { contractErrorCodes } from "./rpc.js";
+import { addr, struct, u32 } from "./scval.js";
 
 const sha256 = (data: Buffer): Buffer => hash(data);
-
-export const sym = (s: string) => xdr.ScVal.scvSymbol(s);
-export const addr = (a: string) => new Address(a).toScVal();
-export const u32 = (n: number) => xdr.ScVal.scvU32(n);
-export const i128 = (n: bigint) => nativeToScVal(n, { type: "i128" });
-
-/** A `#[contracttype]` struct: an ScMap with symbol keys, sorted as Soroban requires. */
-export const struct = (fields: Record<string, xdr.ScVal>): xdr.ScVal =>
-  xdr.ScVal.scvMap(
-    Object.keys(fields)
-      .sort()
-      .map((k) => new xdr.ScMapEntry({ key: sym(k), val: fields[k] as xdr.ScVal })),
-  );
 
 /**
  * An ed25519 key that is an External signer on `account`, used under the rules `ruleIds`.
@@ -95,29 +83,13 @@ const isEntryFor = (account: string) => (e: xdr.SorobanAuthorizationEntry) =>
   Address.fromScAddress(e.credentials().address().address()).toString() === account;
 
 export type InvokeResult =
-  | { ok: true; hash: string; returnValue: unknown }
+  | { ok: true; hash: string; ledger: number; returnValue: unknown }
   /**
    * `codes` are the contract error codes raised during simulation, innermost first. A refusal
    * inside `__check_auth` reaches the caller only as `Error(Auth, InvalidAction)`. The policy's
    * own code is in the diagnostic events, which is where these come from.
    */
   | { ok: false; stage: "simulate" | "submit"; error: string; codes: number[] };
-
-/** Contract error codes carried by diagnostic events, in the order they were raised. */
-export const contractErrorCodes = (events: xdr.DiagnosticEvent[]): number[] => {
-  const codes: number[] = [];
-  for (const d of events) {
-    const body = d.event().body().v0();
-    for (const v of [...body.topics(), body.data()]) {
-      if (v.switch() !== xdr.ScValType.scvError()) continue;
-      const err = v.error();
-      if (err.switch() !== xdr.ScErrorType.sceContract()) continue;
-      const code = err.contractCode();
-      if (!codes.includes(code)) codes.push(code);
-    }
-  }
-  return codes;
-};
 
 const simulationFailure = (sim: rpc.Api.SimulateTransactionErrorResponse): InvokeResult => ({
   ok: false,
@@ -177,5 +149,5 @@ export const invoke = async (opts: {
     return { ok: false, stage: "submit", error: `${final.status} (${sent.hash})`, codes: [] };
   }
   const returnValue = final.returnValue ? scValToNative(final.returnValue) : undefined;
-  return { ok: true, hash: sent.hash, returnValue };
+  return { ok: true, hash: sent.hash, ledger: final.ledger, returnValue };
 };

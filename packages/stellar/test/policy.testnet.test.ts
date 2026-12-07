@@ -13,13 +13,13 @@ import {
   addr,
   ambitParams,
   checkPayment,
+  createRpc,
   deployAccount,
+  getAmbitConfig,
   getContextRule,
   getContractWasmHash,
-  getPolicyConfig,
   i128,
   invoke,
-  simulateView,
   spendingLimitParams,
   sym,
   u32,
@@ -37,6 +37,7 @@ const policy = required(config.policies.ambitPolicy, "policies.ambitPolicy", net
 const spendingLimit = required(config.policies.spendingLimit, "policies.spendingLimit", network);
 const verifier = required(config.verifiers.ed25519, "verifiers.ed25519", network);
 const server = new rpc.Server(required(config.rpcUrl, "rpcUrl", network));
+const reader = createRpc(config, network);
 
 const UNIT = 10_000_000n;
 const CAP = 10n * UNIT;
@@ -62,8 +63,12 @@ describe("ambit-policy on testnet", () => {
   const withoutKey = (): AccountSigner => ({ account, verifier, ruleIds: [ruleId] });
   const pay = (to: string, amount: bigint) =>
     run(token, "transfer", [addr(account), addr(to), i128(amount)], asAgent());
-  const balance = async (who: string) =>
-    scValToNative(await simulateView(config, network, token, "balance", [addr(who)])) as bigint;
+  // `minLedger`: a read right after a payment waits until the RPC has seen it.
+  const balance = async (who: string, minLedger?: number) => {
+    const res = await reader.view(token, "balance", [addr(who)], minLedger ? { minLedger } : {});
+    if (!res.ok) throw new Error(`balance: ${res.error}`);
+    return scValToNative(res.value) as bigint;
+  };
 
   beforeAll(async () => {
     await fundWithFriendbot(config, network, source.publicKey());
@@ -150,13 +155,13 @@ describe("ambit-policy on testnet", () => {
   });
 
   it("runs the WASM hash recorded in the config", async () => {
-    expect(await getContractWasmHash(config, network, policy)).toBe(config.ambitPolicyWasmHash);
+    expect(await getContractWasmHash(reader, policy)).toBe(config.ambitPolicyWasmHash);
   });
 
   it("is installed on the rule before the spending limit", async () => {
-    const rule = await getContextRule(config, network, account, ruleId);
-    expect(rule.policies).toEqual([policy, spendingLimit]);
-    const installed = await getPolicyConfig(config, network, policy, account, ruleId);
+    const rule = await getContextRule(reader, account, ruleId);
+    expect(rule?.policies).toEqual([policy, spendingLimit]);
+    const installed = await getAmbitConfig(reader, account, ruleId);
     expect(installed).toEqual({
       mandateHash: "07".repeat(32),
       maxPerPayment: CAP,
@@ -165,8 +170,7 @@ describe("ambit-policy on testnet", () => {
   });
 
   it("answers check_payment", async () => {
-    const check = (to: string, amount: bigint) =>
-      checkPayment(config, network, policy, account, ruleId, to, amount);
+    const check = (to: string, amount: bigint) => checkPayment(reader, account, ruleId, to, amount);
     expect(await check(payee, CAP)).toBe(0);
     expect(await check(stranger, 1n)).toBe(9006);
     expect(await check(payee, CAP + 1n)).toBe(9008);
@@ -175,7 +179,7 @@ describe("ambit-policy on testnet", () => {
   it("lets a payment inside the mandate through", async () => {
     const paid = await pay(payee, CAP);
     expect(paid.ok).toBe(true);
-    expect(await balance(payee)).toBe(CAP);
+    expect(await balance(payee, paid.ok ? paid.ledger : undefined)).toBe(CAP);
   });
 
   it("refuses a payee outside the list, with the Ambit code in the simulation events", async () => {

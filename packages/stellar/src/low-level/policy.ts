@@ -6,13 +6,12 @@ import {
   type Keypair,
   Operation,
   rpc,
-  scValToNative,
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
 import type { StellarNetworkConfig } from "../network.js";
-import { simulateView } from "./account.js";
-import { addr, i128, struct, u32 } from "./auth.js";
+import { ChainReadError, type ReadOptions, type Rpc } from "./rpc.js";
+import { addr, i128, native, struct, toHex, u32 } from "./scval.js";
 
 export const sha256Hex = (data: Buffer): string => hash(data).toString("hex");
 
@@ -87,16 +86,6 @@ export const deployPolicy = async (opts: {
   };
 };
 
-/** SHA-256 of the WASM a contract runs, read from the chain. */
-export const getContractWasmHash = async (
-  config: StellarNetworkConfig,
-  network: ChainId,
-  contract: string,
-): Promise<string> => {
-  const server = new rpc.Server(required(config.rpcUrl, "rpcUrl", network));
-  return sha256Hex(await server.getContractWasmByContractId(contract));
-};
-
 /** `AmbitParams` as the policy's `install` expects it. */
 export const ambitParams = (p: {
   mandateHash: Buffer;
@@ -113,42 +102,106 @@ export const ambitParams = (p: {
 export const spendingLimitParams = (limit: bigint, periodLedgers: number): xdr.ScVal =>
   struct({ period_ledgers: u32(periodLedgers), spending_limit: i128(limit) });
 
-export type PolicyConfig = { mandateHash: string; maxPerPayment: bigint; payees: string[] };
+/** `SmartAccountNotInstalled`: the spending limit is not on this rule. */
+const SPENDING_LIMIT_NOT_INSTALLED = 3220;
 
-/** `get_config(account, rule_id)`, or null when nothing is installed. */
-export const getPolicyConfig = async (
-  config: StellarNetworkConfig,
-  network: ChainId,
-  policy: string,
+/** What `ambit-policy` stores for a rule at install. */
+export type AmbitConfig = {
+  mandateHash: string;
+  maxPerPayment: bigint;
+  payees: string[];
+};
+
+export type SpendingEntry = { amount: bigint; ledger: number };
+
+export type SpendingLimitData = {
+  spendingLimit: bigint;
+  periodLedgers: number;
+  /** Oldest first. May still hold entries older than the window, see `cachedTotalSpent`. */
+  history: SpendingEntry[];
+  /**
+   * The policy's own running total. It only drops expired entries when a payment runs, so between
+   * payments it can include amounts that have left the window. Compute the window from `history`.
+   */
+  cachedTotalSpent: bigint;
+};
+
+type PolicyOptions = ReadOptions & {
+  /** The policy contract to read. Defaults to the one in the network config. */
+  policy?: string;
+};
+
+/** `ambit-policy.get_config(account, rule_id)`, or null if it is not installed on the rule. */
+export const getAmbitConfig = async (
+  rpc: Rpc,
   account: string,
   ruleId: number,
-): Promise<PolicyConfig | null> => {
-  const raw = scValToNative(
-    await simulateView(config, network, policy, "get_config", [addr(account), u32(ruleId)]),
-  ) as { mandate_hash: Uint8Array; max_per_payment: bigint; payees: string[] } | null | undefined;
+  opts: PolicyOptions = {},
+): Promise<AmbitConfig | null> => {
+  const { policies } = rpc.config;
+  const { network } = rpc;
+  const policy = opts.policy ?? required(policies.ambitPolicy, "policies.ambitPolicy", network);
+  const res = await rpc.view(policy, "get_config", [addr(account), u32(ruleId)], opts);
+  if (!res.ok) throw new ChainReadError(`get_config: ${res.error}`, res.codes);
+  const raw = native(res.value) as {
+    mandate_hash: Uint8Array;
+    max_per_payment: bigint;
+    payees: string[];
+  } | null;
   if (!raw) return null;
   return {
-    mandateHash: Buffer.from(raw.mandate_hash).toString("hex"),
+    mandateHash: toHex(raw.mandate_hash),
     maxPerPayment: raw.max_per_payment,
     payees: raw.payees,
   };
 };
 
-/** `check_payment(account, rule_id, to, amount)`: 0 if allowed, otherwise the error code. */
+/** `spending-limit.get_spending_limit_data(rule_id, account)`, or null if it is not installed. */
+export const getSpendingLimitData = async (
+  rpc: Rpc,
+  account: string,
+  ruleId: number,
+  opts: PolicyOptions = {},
+): Promise<SpendingLimitData | null> => {
+  const { policies } = rpc.config;
+  const { network } = rpc;
+  const policy = opts.policy ?? required(policies.spendingLimit, "policies.spendingLimit", network);
+  const res = await rpc.view(policy, "get_spending_limit_data", [u32(ruleId), addr(account)], opts);
+  if (!res.ok) {
+    if (res.codes.includes(SPENDING_LIMIT_NOT_INSTALLED)) return null;
+    throw new ChainReadError(`get_spending_limit_data: ${res.error}`, res.codes);
+  }
+  const raw = native(res.value) as {
+    spending_limit: bigint;
+    period_ledgers: number;
+    spending_history: { amount: bigint; ledger_sequence: number }[];
+    cached_total_spent: bigint;
+  };
+  return {
+    spendingLimit: raw.spending_limit,
+    periodLedgers: raw.period_ledgers,
+    history: raw.spending_history.map((e) => ({ amount: e.amount, ledger: e.ledger_sequence })),
+    cachedTotalSpent: raw.cached_total_spent,
+  };
+};
+
+/**
+ * `ambit-policy.check_payment(account, rule_id, to, amount)`: 0 if the policy would allow the
+ * payment, otherwise its error code. Covers only `ambit-policy`, not the spending limit.
+ */
 export const checkPayment = async (
-  config: StellarNetworkConfig,
-  network: ChainId,
-  policy: string,
+  rpc: Rpc,
   account: string,
   ruleId: number,
   to: string,
   amount: bigint,
-): Promise<number> =>
-  scValToNative(
-    await simulateView(config, network, policy, "check_payment", [
-      addr(account),
-      u32(ruleId),
-      addr(to),
-      i128(amount),
-    ]),
-  ) as number;
+  opts: PolicyOptions = {},
+): Promise<number> => {
+  const { policies } = rpc.config;
+  const { network } = rpc;
+  const policy = opts.policy ?? required(policies.ambitPolicy, "policies.ambitPolicy", network);
+  const args = [addr(account), u32(ruleId), addr(to), i128(amount)];
+  const res = await rpc.view(policy, "check_payment", args, opts);
+  if (!res.ok) throw new ChainReadError(`check_payment: ${res.error}`, res.codes);
+  return native(res.value) as number;
+};

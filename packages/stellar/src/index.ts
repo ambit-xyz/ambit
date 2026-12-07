@@ -1,3 +1,4 @@
+export { type StellarAdapterOptions, stellar } from "./adapter.js";
 export {
   type AmbitPolicyParams,
   type CompileContext,

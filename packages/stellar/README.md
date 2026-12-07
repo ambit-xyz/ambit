@@ -8,7 +8,7 @@ helpers that read and write Soroban contracts.
 
 | Import                     | What                                                             | For                              |
 | -------------------------- | ---------------------------------------------------------------- | -------------------------------- |
-| `@ambit/stellar`           | `compile` and its types, `stellarConfig`, `StellarNetworkConfig` | every package and app            |
+| `@ambit/stellar`           | `stellar` (the adapter), `compile`, `stellarConfig`, their types | every package and app            |
 | `@ambit/stellar/low-level` | RPC, account and policy helpers whose signatures use SDK types   | `scripts/` and this package only |
 
 The main entry keeps SDK types out of its signatures, so callers work with plain data.
@@ -26,6 +26,32 @@ import { stellarConfig } from "@ambit/stellar";
 const config = stellarConfig(networkEntry(JSON.parse(text), "stellar:testnet"));
 config.assets; // [{ symbol: "USDC", contract: "CBIELTK…", decimals: 7 }]
 ```
+
+## Adapter
+
+`stellar({ network, config, rpcUrl? })` returns the `ChainAdapter` from `@ambit/core` for one
+`stellar:` network. It only reads: it never signs or submits.
+
+```ts
+import { stellar, stellarConfig } from "@ambit/stellar";
+
+const adapter = stellar({ network: "stellar:testnet", config });
+await adapter.listMandates("C…"); // every Ambit mandate on the account, as OnChainMandate
+await adapter.readMandate("C…", "1"); // one rule, or null if removed or not a mandate
+adapter.refusalReason([9006]); // "payeeNotAllowed"
+```
+
+- Before reading, it checks that the account runs the account build in `config`, on every call,
+  and throws `UnsupportedAccount` if not.
+- A mandate on an asset `config` does not list throws `UnsupportedAsset`, from `listMandates` as
+  well: without the asset's decimals its amounts cannot be read.
+- A rule is a mandate only if it lists the network's `ambit-policy`. Without the spending limit it
+  reads as `installState: "incomplete"` with `period: null`.
+- `period.spent` is summed from the spending history inside the window, not taken from the
+  policy's cached total, which keeps amounts that have left the window until the next payment.
+- Rule IDs only grow and the account has no call that lists rules, so `listMandates` reads the
+  account's `NextId` and `Count` from its instance storage and tries every ID until it has seen
+  `Count` rules.
 
 ## Compile a mandate
 
@@ -87,6 +113,8 @@ pnpm test:testnet
 In `test/`. Not part of `pnpm test`, which stays offline. Every run uses fresh keys and a fresh account.
 
 - `account.testnet.test.ts`: deploys an account, checks its WASM hash and the Default rule.
+- `adapter.testnet.test.ts`: installs a mandate on a new account, lists it with its values, then
+  reads it as incomplete after `remove_policy` and as gone after `remove_context_rule`.
 - `policy.testnet.test.ts`: checks the `ambit-policy` deployment in `config/networks.json`. It
   installs the policy on a new account next to the stock spending limit, then sends real
   payments: one inside the mandate goes through, a wrong payee, an amount above the cap and an

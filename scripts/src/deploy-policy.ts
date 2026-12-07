@@ -10,7 +10,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { deployPolicy, getContractWasmHash } from "@ambit/stellar/low-level";
+import { createRpc, deployPolicy, getContractWasmHash } from "@ambit/stellar/low-level";
 import { Keypair } from "@stellar/stellar-sdk";
 import { fundWithFriendbot } from "./friendbot.js";
 import { CONFIG_URL, loadNetwork, TESTNET } from "./network.js";
@@ -46,7 +46,7 @@ if (values.source) {
 }
 
 const deployment = await deployPolicy({ network, config, source, wasm: readPolicyWasm() });
-const onChain = await getContractWasmHash(config, network, deployment.address);
+const onChain = await getContractWasmHash(createRpc(config, network), deployment.address);
 if (onChain !== deployment.wasmHash) {
   throw new Error(`on-chain WASM hash ${onChain} does not match ${deployment.wasmHash}`);
 }
