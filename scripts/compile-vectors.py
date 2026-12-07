@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Expected hash and compile() output for every valid mandate fixture.
 
-An independent reference for the TypeScript code in packages/mandate: Python standard library
-only, no code shared with the package, written from the rules in its README. The tests compare
+An independent reference for the TypeScript hash in packages/mandate and compiler in
+packages/stellar: Python standard library only, no code shared with them, written from the rules in its README. The tests compare
 the TypeScript code against the files this writes, so a bug in it cannot also end up in the
 expected values.
 

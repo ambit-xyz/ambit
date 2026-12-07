@@ -8,23 +8,30 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { beforeAll, describe, expect, it } from "vitest";
-import { deployAccount, fundWithFriendbot, getContextRule, simulateView } from "./account.js";
-import { type AccountSigner, addr, i128, invoke, sym, u32 } from "./auth.js";
-import { loadNetwork, required } from "./network.js";
 import {
+  type AccountSigner,
+  addr,
   ambitParams,
   checkPayment,
+  deployAccount,
+  getContextRule,
   getContractWasmHash,
   getPolicyConfig,
+  i128,
+  invoke,
+  simulateView,
   spendingLimitParams,
-} from "./policy.js";
+  sym,
+  u32,
+} from "../src/low-level/index.js";
+import { fundWithFriendbot, loadNetwork, required } from "./testnet.js";
 
 // The `ambit-policy` deployment recorded in config/networks.json, installed on a fresh stock
 // account next to the stock spending limit, then used for real payments.
 //
 // The asset is a token this test issues itself, so the run needs no USDC. The policy only checks
 // that the call targets the rule's asset contract, whichever asset that is.
-const network = "testnet";
+const network = "stellar:testnet";
 const config = loadNetwork(network);
 const policy = required(config.policies.ambitPolicy, "policies.ambitPolicy", network);
 const spendingLimit = required(config.policies.spendingLimit, "policies.spendingLimit", network);

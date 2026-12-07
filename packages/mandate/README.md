@@ -1,9 +1,10 @@
 # @ambit/mandate
 
-The `ambit-mandate/0` format: JSON Schema, validator, error codes, hash and compiler. No network
+The `ambit-mandate/0` format: JSON Schema, validator, error codes and hash. No network
 or file code, runs in the browser and in Node. The format does not depend on a chain: what an
 address or an amount looks like on a given chain comes from a chain profile. Stellar is the only
-profile.
+profile. The compiler that turns a mandate into what a chain installs is in that chain's
+package, `@ambit/stellar` for Stellar.
 
 ## Example
 
@@ -86,56 +87,6 @@ is kept: listing the same payees in another order gives another hash. Validate f
 
 The hash is what goes on-chain. Anyone holding the mandate JSON can re-hash it and compare.
 Fixed vectors: `tests/fixtures/mandates/hash-vectors.json`.
-
-## Compile
-
-`compile` validates a mandate for a `stellar:` network and turns it into the parameters of the
-two owner calls that install it on the smart account:
-
-1. `add_context_rule(rule.contextType, rule.name, rule.validUntil, rule.signers, { [rule.policies[0]]: ambitPolicyParams })`
-2. `add_policy(ruleId, spendingLimitPolicy, spendingLimitParams)`, where `ruleId` is what call 1
-   returned.
-
-`ambit-policy` is installed with the rule and the spending limit is added after it, so
-`ambit-policy` runs first.
-
-```ts
-import { compile } from "@ambit/mandate";
-
-const result = compile(JSON.parse(text), {
-  network: "stellar:testnet",
-  now: ledger.closeTime, // the time of `currentLedger`
-  currentLedger: ledger.sequence,
-  assets, // as for validateMandate. All addresses come from config/networks.json
-  ed25519Verifier: config.testnet.verifiers.ed25519,
-  ambitPolicy: config.testnet.policies.ambitPolicy,
-  spendingLimit: config.testnet.policies.spendingLimit,
-});
-if (!result.ok) throw new Error(result.errors.map((e) => e.message).join("\n"));
-const { rule, ambitPolicyParams, spendingLimitPolicy, spendingLimitParams } = result.compiled;
-```
-
-| Mandate                                         | Output                                                                                   |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `asset.contract`                                | `rule.contextType`: `CallContract(asset.contract)`                                       |
-| `agent.signer.publicKey`                        | `rule.signers`: `External(ed25519Verifier, 32-byte public key)`                          |
-| `validUntil`                                    | `rule.validUntil`: `currentLedger + ceil((validUntil - now) / 5 s)`                      |
-| mandate hash                                    | `rule.name`: `ambit:` + first 8 hex characters (14 bytes, limit 20)                      |
-| mandate hash, `maxPerPayment`, `payees`         | `ambitPolicyParams`, amounts in the asset's base units (`bigint`)                        |
-| `maxPerPeriod`, `period`                        | `spendingLimitParams`, period `1h` 720, `1d` 17,280, `7d` 120,960, `30d` 518,400 ledgers |
-| `id`, `description`, `agent.label`, `validFrom` | not on-chain                                                                             |
-
-The output is plain data (`bigint`, `Uint8Array`, strings), not XDR. Encoding it for a
-transaction is left to the caller, so this package has no Stellar SDK dependency.
-
-`compile` is pure: it reads no clock, network or file, and the same input and context give the
-same output. Pass `now` and `currentLedger` read together. Ledger close time is about 5 seconds
-but not fixed, so `rule.validUntil` and the period are approximate, and rounding up can add one
-ledger past the written end date. An invalid context (negative ledger, a G-address where a
-contract is expected) throws.
-
-Expected hashes and outputs for the valid fixtures: `tests/fixtures/mandates/hash-vectors.json` and
-`compile-vectors.json`, written by `scripts/compile-vectors.py`, outside this code.
 
 ## Error codes
 

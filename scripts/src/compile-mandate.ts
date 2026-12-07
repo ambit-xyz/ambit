@@ -13,9 +13,9 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { type AssetInfo, compile } from "@ambit/mandate";
+import { compile, type StellarNetworkConfig } from "@ambit/stellar";
 import { rpc } from "@stellar/stellar-sdk";
-import { loadNetwork, type NetworkName, required } from "./network.js";
+import { loadNetwork, required, TESTNET } from "./network.js";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -66,24 +66,23 @@ if (!file) {
   console.log(`${USAGE}\n\nFixtures in tests/fixtures/mandates/:\n${list(fixtures())}`);
   process.exit(0);
 }
-// Mandates name networks by CAIP-2 ID. networks.json is still keyed by the older names.
-const CONFIG_KEYS: Record<string, NetworkName> = {
-  "stellar:testnet": "testnet",
-  "stellar:pubnet": "mainnet",
-};
-const network = values.network ?? "stellar:testnet";
-const configKey = CONFIG_KEYS[network] ?? fail(`unknown network: ${network}`);
+const network = values.network ?? TESTNET;
 if ((values.ledger === undefined) !== (values.now === undefined)) {
   fail("pass --ledger and --now together, or neither to read them from the network");
 }
-const config = loadNetwork(configKey);
+let config: StellarNetworkConfig;
+try {
+  config = loadNetwork(network);
+} catch (e) {
+  fail((e as Error).message);
+}
 
 /** The ledger to count from and its time, given on the command line or read together from RPC. */
 const startingPoint = async (): Promise<{ currentLedger: number; now: Date }> => {
   if (values.ledger !== undefined && values.now !== undefined) {
     return { currentLedger: Number(values.ledger), now: new Date(values.now) };
   }
-  const server = new rpc.Server(required(config.rpcUrl, "rpcUrl", configKey));
+  const server = new rpc.Server(required(config.rpcUrl, "rpcUrl", network));
   const latest = await server.getLatestLedger();
   return { currentLedger: latest.sequence, now: new Date(Number(latest.closeTime) * 1000) };
 };
@@ -92,24 +91,14 @@ const path = findMandate(file);
 const mandate = JSON.parse(readFileSync(path, "utf8")) as unknown;
 const { currentLedger, now } = await startingPoint();
 
-// Temporary, until networks.json has an asset list. Remove this then and read the list from it.
-const assets: AssetInfo[] = [
-  {
-    symbol: "USDC",
-    contract: required(config.usdcSac, "usdcSac", configKey),
-    decimals: 7,
-    pilotCap: "100",
-  },
-];
-
 const result = compile(mandate, {
   network,
   now,
   currentLedger,
-  assets,
-  ed25519Verifier: required(config.verifiers.ed25519, "verifiers.ed25519", configKey),
-  ambitPolicy: required(config.policies.ambitPolicy, "policies.ambitPolicy", configKey),
-  spendingLimit: required(config.policies.spendingLimit, "policies.spendingLimit", configKey),
+  assets: config.assets,
+  ed25519Verifier: required(config.verifiers.ed25519, "verifiers.ed25519", network),
+  ambitPolicy: required(config.policies.ambitPolicy, "policies.ambitPolicy", network),
+  spendingLimit: required(config.policies.spendingLimit, "policies.spendingLimit", network),
 });
 
 const printable = (_: string, value: unknown) => {

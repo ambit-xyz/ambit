@@ -8,5 +8,9 @@
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"],
-  "references": [{ "path": "../packages/mandate" }]
+  "references": [
+    { "path": "../packages/mandate" },
+    { "path": "../packages/core" },
+    { "path": "../packages/stellar" }
+  ]
 }

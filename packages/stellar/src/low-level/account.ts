@@ -1,8 +1,9 @@
-import { createHash, randomBytes } from "node:crypto";
+import { type ChainId, required } from "@ambit/core";
 import {
   Account,
   Address,
   BASE_FEE,
+  hash,
   type Keypair,
   Operation,
   rpc,
@@ -11,7 +12,7 @@ import {
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
-import { type NetworkConfig, type NetworkName, required } from "./network.js";
+import type { StellarNetworkConfig } from "../network.js";
 
 /** OpenZeppelin `Signer::External(verifier, key_data)` for an ed25519 key. */
 export const ed25519ExternalSigner = (verifier: string, publicKey: string): xdr.ScVal =>
@@ -64,7 +65,7 @@ export const decodeContextRule = (value: xdr.ScVal): ContextRule => {
   };
 };
 
-const server = (net: NetworkConfig, name: NetworkName) =>
+const server = (net: StellarNetworkConfig, name: ChainId) =>
   new rpc.Server(required(net.rpcUrl, "rpcUrl", name), {
     allowHttp: false,
   });
@@ -76,8 +77,8 @@ export type DeployResult = { account: string; txHash: string };
  * The constructor creates only the Default rule (id 0). `source` pays the fee and is the deployer.
  */
 export const deployAccount = async (opts: {
-  network: NetworkName;
-  config: NetworkConfig;
+  network: ChainId;
+  config: StellarNetworkConfig;
   source: Keypair;
   ownerPublicKey: string;
   salt?: Buffer;
@@ -90,7 +91,7 @@ export const deployAccount = async (opts: {
   const op = Operation.createCustomContract({
     address: new Address(opts.source.publicKey()),
     wasmHash: Buffer.from(wasmHash, "hex"),
-    salt: opts.salt ?? randomBytes(32),
+    salt: opts.salt ?? Buffer.from(crypto.getRandomValues(new Uint8Array(32))),
     constructorArgs: [
       xdr.ScVal.scvVec([ed25519ExternalSigner(verifier, opts.ownerPublicKey)]),
       xdr.ScVal.scvMap([]),
@@ -122,8 +123,8 @@ export const deployAccount = async (opts: {
 
 /** Read-only contract call through simulation. Nothing is signed or submitted. */
 export const simulateView = async (
-  net: NetworkConfig,
-  name: NetworkName,
+  net: StellarNetworkConfig,
+  name: ChainId,
   contract: string,
   fn: string,
   args: xdr.ScVal[],
@@ -145,8 +146,8 @@ export const simulateView = async (
 };
 
 export const getContextRule = async (
-  net: NetworkConfig,
-  name: NetworkName,
+  net: StellarNetworkConfig,
+  name: ChainId,
   account: string,
   id: number,
 ): Promise<ContextRule> =>
@@ -155,25 +156,18 @@ export const getContextRule = async (
   );
 
 export const getContextRulesCount = async (
-  net: NetworkConfig,
-  name: NetworkName,
+  net: StellarNetworkConfig,
+  name: ChainId,
   account: string,
 ): Promise<number> =>
   scValToNative(await simulateView(net, name, account, "get_context_rules_count", [])) as number;
 
 /** SHA-256 of the WASM the account runs, read from the chain. */
 export const getAccountWasmHash = async (
-  net: NetworkConfig,
-  name: NetworkName,
+  net: StellarNetworkConfig,
+  name: ChainId,
   account: string,
 ): Promise<string> => {
   const wasm = await server(net, name).getContractWasmByContractId(account);
-  return createHash("sha256").update(wasm).digest("hex");
-};
-
-/** Funds a testnet G-address through friendbot. */
-export const fundWithFriendbot = async (net: NetworkConfig, name: NetworkName, address: string) => {
-  const url = required(net.friendbotUrl, "friendbotUrl", name);
-  const res = await fetch(`${url}?addr=${encodeURIComponent(address)}`);
-  if (!res.ok) throw new Error(`friendbot failed: ${res.status} ${await res.text()}`);
+  return hash(wasm).toString("hex");
 };

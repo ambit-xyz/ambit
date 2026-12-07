@@ -2,15 +2,14 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   deployAccount,
-  fundWithFriendbot,
   getAccountWasmHash,
   getContextRule,
   getContextRulesCount,
-} from "./account.js";
-import { loadNetwork } from "./network.js";
+} from "../src/low-level/index.js";
+import { fundWithFriendbot, loadNetwork } from "./testnet.js";
 
 // Every run deploys a fresh account with fresh keys. Nothing depends on a long-lived account.
-const network = "testnet";
+const network = "stellar:testnet";
 const config = loadNetwork(network);
 
 describe("smart account deploy (testnet)", () => {

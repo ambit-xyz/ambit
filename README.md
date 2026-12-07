@@ -36,7 +36,7 @@ pnpm test             # vitest
 pnpm lint             # biome
 pnpm dashboard:dev
 pnpm test:testnet     # needs network, deploys a fresh account on testnet
-pnpm deploy:account --network testnet --owner G...
+pnpm deploy:account --network stellar:testnet --owner G...
 
 cargo test            # contracts
 stellar contract build

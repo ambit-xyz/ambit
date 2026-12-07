@@ -1,8 +1,8 @@
-import { createHash, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { type ChainId, required } from "@ambit/core";
 import {
   Address,
   BASE_FEE,
+  hash,
   type Keypair,
   Operation,
   rpc,
@@ -10,21 +10,15 @@ import {
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
+import type { StellarNetworkConfig } from "../network.js";
 import { simulateView } from "./account.js";
 import { addr, i128, struct, u32 } from "./auth.js";
-import { type NetworkConfig, type NetworkName, required } from "./network.js";
 
-/** Where `stellar contract build` writes the contract, from the repo root. */
-export const POLICY_WASM = new URL(
-  "../../target/wasm32v1-none/release/ambit_policy.wasm",
-  import.meta.url,
-);
-
-export const sha256Hex = (data: Buffer): string => createHash("sha256").update(data).digest("hex");
+export const sha256Hex = (data: Buffer): string => hash(data).toString("hex");
 
 const send = async (
   server: rpc.Server,
-  config: NetworkConfig,
+  config: StellarNetworkConfig,
   source: Keypair,
   op: xdr.Operation,
 ): Promise<rpc.Api.GetSuccessfulTransactionResponse & { hash: string }> => {
@@ -60,8 +54,8 @@ export type PolicyDeployment = {
  * constructor, no admin and no upgrade function, so each call is a new, independent deployment.
  */
 export const deployPolicy = async (opts: {
-  network: NetworkName;
-  config: NetworkConfig;
+  network: ChainId;
+  config: StellarNetworkConfig;
   source: Keypair;
   wasm: Buffer;
 }): Promise<PolicyDeployment> => {
@@ -81,7 +75,7 @@ export const deployPolicy = async (opts: {
     Operation.createCustomContract({
       address: new Address(opts.source.publicKey()),
       wasmHash: Buffer.from(wasmHash, "hex"),
-      salt: randomBytes(32),
+      salt: Buffer.from(crypto.getRandomValues(new Uint8Array(32))),
     }),
   );
   if (!deploy.returnValue) throw new Error(`deploy returned no address (${deploy.hash})`);
@@ -95,8 +89,8 @@ export const deployPolicy = async (opts: {
 
 /** SHA-256 of the WASM a contract runs, read from the chain. */
 export const getContractWasmHash = async (
-  config: NetworkConfig,
-  network: NetworkName,
+  config: StellarNetworkConfig,
+  network: ChainId,
   contract: string,
 ): Promise<string> => {
   const server = new rpc.Server(required(config.rpcUrl, "rpcUrl", network));
@@ -123,8 +117,8 @@ export type PolicyConfig = { mandateHash: string; maxPerPayment: bigint; payees:
 
 /** `get_config(account, rule_id)`, or null when nothing is installed. */
 export const getPolicyConfig = async (
-  config: NetworkConfig,
-  network: NetworkName,
+  config: StellarNetworkConfig,
+  network: ChainId,
   policy: string,
   account: string,
   ruleId: number,
@@ -142,8 +136,8 @@ export const getPolicyConfig = async (
 
 /** `check_payment(account, rule_id, to, amount)`: 0 if allowed, otherwise the error code. */
 export const checkPayment = async (
-  config: NetworkConfig,
-  network: NetworkName,
+  config: StellarNetworkConfig,
+  network: ChainId,
   policy: string,
   account: string,
   ruleId: number,
@@ -158,6 +152,3 @@ export const checkPayment = async (
       i128(amount),
     ]),
   ) as number;
-
-/** Reads the built WASM. Run `stellar contract build` first. */
-export const readPolicyWasm = (): Buffer => readFileSync(POLICY_WASM);

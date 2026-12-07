@@ -3,10 +3,12 @@
 // The flow is two simulations. The first records which auth entries the call needs. The entries
 // for the smart account are signed, then the second simulation runs `__check_auth` for real
 // (verifier and policies included) and returns the footprint the transaction needs.
-import { createHash } from "node:crypto";
+
+import { type ChainId, required } from "@ambit/core";
 import {
   Address,
   BASE_FEE,
+  hash,
   type Keypair,
   nativeToScVal,
   Operation,
@@ -15,10 +17,10 @@ import {
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
+import type { StellarNetworkConfig } from "../network.js";
 import { ed25519ExternalSigner } from "./account.js";
-import { type NetworkConfig, type NetworkName, required } from "./network.js";
 
-const sha256 = (data: Buffer): Buffer => createHash("sha256").update(data).digest();
+const sha256 = (data: Buffer): Buffer => hash(data);
 
 export const sym = (s: string) => xdr.ScVal.scvSymbol(s);
 export const addr = (a: string) => new Address(a).toScVal();
@@ -130,8 +132,8 @@ const simulationFailure = (sim: rpc.Api.SimulateTransactionErrorResponse): Invok
  * which works when it is the transaction source's own authorization.
  */
 export const invoke = async (opts: {
-  network: NetworkName;
-  config: NetworkConfig;
+  network: ChainId;
+  config: StellarNetworkConfig;
   source: Keypair;
   contract: string;
   fn: string;

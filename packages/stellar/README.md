@@ -1,0 +1,97 @@
+# @ambit/stellar
+
+Everything in Ambit that knows Stellar, and the only package under `packages/` that imports
+`@stellar/stellar-sdk`: the mandate compiler, the network config for `stellar:*` networks, and the
+helpers that read and write Soroban contracts.
+
+## Entry points
+
+| Import                     | What                                                             | For                              |
+| -------------------------- | ---------------------------------------------------------------- | -------------------------------- |
+| `@ambit/stellar`           | `compile` and its types, `stellarConfig`, `StellarNetworkConfig` | every package and app            |
+| `@ambit/stellar/low-level` | RPC, account and policy helpers whose signatures use SDK types   | `scripts/` and this package only |
+
+The main entry keeps SDK types out of its signatures, so callers work with plain data.
+
+## Network config
+
+`stellarConfig(entry)` checks one `stellar:*` entry of `config/networks.json`, as `networkEntry`
+from `@ambit/core` returns it: URLs, WASM hashes, contract addresses and the asset list. An
+unknown field is an error.
+
+```ts
+import { networkEntry } from "@ambit/core";
+import { stellarConfig } from "@ambit/stellar";
+
+const config = stellarConfig(networkEntry(JSON.parse(text), "stellar:testnet"));
+config.assets; // [{ symbol: "USDC", contract: "CBIELTK…", decimals: 7 }]
+```
+
+## Compile a mandate
+
+`compile` validates a mandate for a `stellar:` network and turns it into the parameters of the
+two owner calls that install it on the smart account:
+
+1. `add_context_rule(rule.contextType, rule.name, rule.validUntil, rule.signers, { [rule.policies[0]]: ambitPolicyParams })`
+2. `add_policy(ruleId, spendingLimitPolicy, spendingLimitParams)`, where `ruleId` is what call 1
+   returned.
+
+`ambit-policy` is installed with the rule and the spending limit is added after it, so
+`ambit-policy` runs first.
+
+```ts
+import { compile } from "@ambit/stellar";
+
+// `config` from stellarConfig, above.
+const result = compile(JSON.parse(text), {
+  network: "stellar:testnet",
+  now: ledger.closeTime, // the time of `currentLedger`
+  currentLedger: ledger.sequence,
+  assets: config.assets,
+  ed25519Verifier: config.verifiers.ed25519,
+  ambitPolicy: config.policies.ambitPolicy,
+  spendingLimit: config.policies.spendingLimit,
+});
+if (!result.ok) throw new Error(result.errors.map((e) => e.message).join("\n"));
+const { rule, ambitPolicyParams, spendingLimitPolicy, spendingLimitParams } = result.compiled;
+```
+
+| Mandate                                         | Output                                                                                   |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `asset.contract`                                | `rule.contextType`: `CallContract(asset.contract)`                                       |
+| `agent.signer.publicKey`                        | `rule.signers`: `External(ed25519Verifier, 32-byte public key)`                          |
+| `validUntil`                                    | `rule.validUntil`: `currentLedger + ceil((validUntil - now) / 5 s)`                      |
+| mandate hash                                    | `rule.name`: `ambit:` + first 8 hex characters (14 bytes, limit 20)                      |
+| mandate hash, `maxPerPayment`, `payees`         | `ambitPolicyParams`, amounts in the asset's base units (`bigint`)                        |
+| `maxPerPeriod`, `period`                        | `spendingLimitParams`, period `1h` 720, `1d` 17,280, `7d` 120,960, `30d` 518,400 ledgers |
+| `id`, `description`, `agent.label`, `validFrom` | not on-chain                                                                             |
+
+The output is plain data (`bigint`, `Uint8Array`, strings), not XDR, so it can be shown to the
+owner before signing and pinned by test vectors. Encoding it for a transaction is a separate step.
+
+`compile` is pure: it reads no clock, network or file, and the same input and context give the
+same output. Pass `now` and `currentLedger` read together. Ledger close time is about 5 seconds
+but not fixed, so `rule.validUntil` and the period are approximate, and rounding up can add one
+ledger past the written end date. An invalid context (negative ledger, a G-address where a
+contract is expected) throws.
+
+Expected hashes and outputs for the valid fixtures: `tests/fixtures/mandates/hash-vectors.json` and
+`compile-vectors.json`, written by `scripts/compile-vectors.py`, outside this code.
+
+## Testnet tests
+
+```sh
+pnpm test:testnet
+```
+
+In `test/`. Not part of `pnpm test`, which stays offline. Every run uses fresh keys and a fresh account.
+
+- `account.testnet.test.ts`: deploys an account, checks its WASM hash and the Default rule.
+- `policy.testnet.test.ts`: checks the `ambit-policy` deployment in `config/networks.json`. It
+  installs the policy on a new account next to the stock spending limit, then sends real
+  payments: one inside the mandate goes through, a wrong payee, an amount above the cap and an
+  `approve` are refused with the Ambit error code. The asset is a token the test issues, so no
+  USDC is needed.
+
+A refused payment fails simulation with `Error(Auth, InvalidAction)`. The policy's code
+(for example `9006`) is in the simulation's diagnostic events, read by `contractErrorCodes`.
