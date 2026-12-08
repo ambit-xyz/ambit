@@ -30,7 +30,7 @@ config.assets; // [{ symbol: "USDC", contract: "CBIELTK…", decimals: 7 }]
 ## Adapter
 
 `stellar({ network, config, rpcUrl? })` returns the `ChainAdapter` from `@ambit/core` for one
-`stellar:` network. It only reads: it never signs or submits.
+`stellar:` network. It reads on its own; it writes only with an owner signer the caller passes.
 
 ```ts
 import { stellar, stellarConfig } from "@ambit/stellar";
@@ -40,6 +40,12 @@ await adapter.listMandates("C…"); // every Ambit mandate on the account, as On
 await adapter.readMandate("C…", "1"); // one rule, or null if removed or not a mandate
 await adapter.currentPosition(); // { position: <latest ledger>, time: <its close time> }
 adapter.refusalReason([{ source: ambitPolicy, code: 9006 }]); // "payeeNotAllowed"
+
+const owner = keypairSigner(secret); // or any OwnerSigner
+const at = await adapter.currentPosition();
+const compiled = adapter.compile(mandate, at); // { ok, compiled } or { ok: false, errors }
+await adapter.installMandate(compiled.compiled, owner); // { ruleRef, txHashes }
+await adapter.revokeMandate("C…", ruleRef, owner); // { txHashes }
 ```
 
 - Before reading, it checks that the account runs the account build in `config`, on every call,
@@ -54,6 +60,16 @@ adapter.refusalReason([{ source: ambitPolicy, code: 9006 }]); // "payeeNotAllowe
   reads as `installState: "incomplete"` with `period: null`.
 - `period.spent` is summed from the spending history inside the window, not taken from the
   policy's cached total, which keeps amounts that have left the window until the next payment.
+- Writes are signed by the owner on the Default rule, and the owner's account is the source that
+  pays the fees.
+- `installMandate` sends the two calls below. It refuses up front if a rule with the mandate's
+  name is already on the account. It retries only temporary failures (RPC timeout, expired
+  transaction, bad sequence, fee too low), at most 3 times, and reads the chain before each retry,
+  so a call that landed but timed out is not sent twice. If the spending limit cannot be added, it
+  removes the rule again. It never returns unless both calls are on the chain: otherwise it throws
+  `MandateInstallError`, with `rolledBack` telling whether the rule was removed.
+- `revokeMandate` removes only a rule that lists the network's `ambit-policy`, so never the
+  Default rule: without it nobody could manage the account again.
 - Rule IDs only grow and the account has no call that lists rules, so `listMandates` reads the
   account's `NextId` and `Count` from its instance storage and tries every ID until it has seen
   `Count` rules.
@@ -118,6 +134,9 @@ pnpm test:testnet
 In `test/`. Not part of `pnpm test`, which stays offline. Every run uses fresh keys and a fresh account.
 
 - `account.testnet.test.ts`: deploys an account, checks its WASM hash and the Default rule.
+- `owner.testnet.test.ts`: the owner's flow through the adapter: installs a mandate signed and
+  paid by the owner, refuses it a second time, lets the agent pay, refuses to remove the Default
+  rule, revokes the mandate and sees the agent refused (`ruleNotFound`) with no funds moved.
 - `adapter.testnet.test.ts`: installs a mandate on a new account, lists it with its values, then
   reads it as incomplete after `remove_policy` and as gone after `remove_context_rule`.
 - `policy.testnet.test.ts`: checks the `ambit-policy` deployment in `config/networks.json`. It

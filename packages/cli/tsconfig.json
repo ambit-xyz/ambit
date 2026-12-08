@@ -8,9 +8,20 @@
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"],
   "references": [
-    { "path": "../mandate" },
-    { "path": "../core" },
-    { "path": "../sdk" },
-    { "path": "../evidence" }
+    {
+      "path": "../mandate"
+    },
+    {
+      "path": "../core"
+    },
+    {
+      "path": "../stellar"
+    },
+    {
+      "path": "../sdk"
+    },
+    {
+      "path": "../evidence"
+    }
   ]
 }

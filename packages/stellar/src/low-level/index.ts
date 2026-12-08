@@ -12,7 +12,13 @@ export {
   instanceU32,
   type RuleSigner,
 } from "./account.js";
-export { type AccountSigner, type InvokeResult, invoke, signAccountEntry } from "./auth.js";
+export {
+  type AccountSigner,
+  type InvokeResult,
+  invoke,
+  type Signing,
+  signAccountEntry,
+} from "./auth.js";
 export {
   type AmbitConfig,
   ambitParams,

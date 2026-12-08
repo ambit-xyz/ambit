@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
-import { UnsupportedAccount, UnsupportedAsset } from "@ambit/core";
+import { MandateInstallError, UnsupportedAccount, UnsupportedAsset } from "@ambit/core";
 import { Keypair, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { stellar, stellarAdapter } from "../src/adapter.js";
+import { type SendAsOwner, stellar, stellarAdapter } from "../src/adapter.js";
 import { keypairSigner, stellarChain } from "../src/chain.js";
-import { compile } from "../src/compile.js";
+import { type CompiledMandate, compile } from "../src/compile.js";
+import type { InvokeResult } from "../src/low-level/auth.js";
 import { ChainReadError, createRpc } from "../src/low-level/rpc.js";
 import type { StellarNetworkConfig } from "../src/network.js";
 import {
@@ -230,5 +231,138 @@ describe("stellarChain", () => {
     const signature = await signer.sign(message);
     expect(key.verify(Buffer.from(message), Buffer.from(signature))).toBe(true);
     expect(keypairSigner(key.secret()).address).toBe(key.publicKey());
+  });
+});
+
+describe("installMandate and revokeMandate", () => {
+  const owner = keypairSigner(Keypair.random().secret());
+  const mandate = {
+    ...(JSON.parse(
+      readFileSync(
+        new URL("../../../tests/fixtures/mandates/valid/basic.json", import.meta.url),
+        "utf8",
+      ),
+    ) as Record<string, unknown>),
+    account,
+    asset: { symbol: "AMBT", contract: capture.token },
+  };
+  const compiled = () => {
+    const out = adapterWith().compile(mandate, {
+      position: CAPTURE_LEDGER,
+      time: new Date("2026-11-20T00:00:00Z"),
+    });
+    if (!out.ok) throw new Error(JSON.stringify(out.errors));
+    return out.compiled as CompiledMandate;
+  };
+  const done = (returnValue: unknown = null, hash = "h"): InvokeResult => ({
+    ok: true,
+    hash,
+    ledger: CAPTURE_LEDGER,
+    returnValue,
+  });
+  const refused: InvokeResult = {
+    ok: false,
+    stage: "simulate",
+    error: "refused",
+    codes: [],
+    errors: [],
+    transient: false,
+    maybeApplied: false,
+  };
+
+  /** An adapter over the replay server whose writes go to `answer` instead of the network. */
+  const writer = (answer: (fn: string, args: xdr.ScVal[]) => InvokeResult) => {
+    const calls: { fn: string; args: xdr.ScVal[] }[] = [];
+    const send: SendAsOwner = async (signer, to, fn, args) => {
+      expect(signer).toBe(owner);
+      expect(to).toBe(account);
+      calls.push({ fn, args });
+      return answer(fn, args);
+    };
+    const config = captureConfig();
+    const rpc = createRpc(config, NETWORK, { server: replayServer().server });
+    const adapter = stellarAdapter(NETWORK, config, rpc, {
+      send,
+      retryDelayMs: 0,
+      wait: async () => {},
+    });
+    return { adapter, calls };
+  };
+
+  it("adds the rule, then its spending limit, with the compiled values", async () => {
+    const c = compiled();
+    const { adapter, calls } = writer((fn) =>
+      fn === "add_context_rule" ? done({ id: 4 }, "h1") : done(null, "h2"),
+    );
+    expect(await adapter.installMandate(c, owner)).toEqual({
+      ruleRef: "4",
+      txHashes: ["h1", "h2"],
+    });
+    expect(calls.map((x) => x.fn)).toEqual(["add_context_rule", "add_policy"]);
+
+    const [contextType, name, validUntil, signers, policies] = (calls[0]?.args ?? []).map((a) =>
+      scValToNative(a),
+    );
+    expect(contextType).toEqual(["CallContract", capture.token]);
+    expect(name).toBe(c.rule.name);
+    expect(validUntil).toBe(c.rule.validUntil);
+    expect(signers).toEqual([
+      ["External", capture.ed25519Verifier, Buffer.from(c.rule.signers[0]?.publicKey ?? [])],
+    ]);
+    expect(Object.keys(policies as object)).toEqual([capture.ambitPolicy]);
+
+    const [ruleId, limit, params] = (calls[1]?.args ?? []).map((a) => scValToNative(a));
+    expect(ruleId).toBe(4);
+    expect(limit).toBe(capture.spendingLimit);
+    expect(params).toEqual({
+      spending_limit: c.spendingLimitParams.spendingLimit,
+      period_ledgers: c.spendingLimitParams.periodLedgers,
+    });
+  });
+
+  it("removes the rule again when the spending limit is refused", async () => {
+    const { adapter, calls } = writer((fn) =>
+      fn === "add_policy" ? refused : done(fn === "add_context_rule" ? { id: 4 } : null),
+    );
+    const err = await adapter.installMandate(compiled(), owner).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MandateInstallError);
+    expect(err).toMatchObject({ ruleRef: "4", rolledBack: true });
+    expect(calls.map((x) => x.fn)).toEqual([
+      "add_context_rule",
+      "add_policy",
+      "remove_context_rule",
+    ]);
+    expect(scValToNative(calls[2]?.args[0] as xdr.ScVal)).toBe(4);
+  });
+
+  it("refuses something that is not a compiled Stellar mandate", async () => {
+    const { adapter, calls } = writer(() => done());
+    await expect(adapter.installMandate({ rule: 1 }, owner)).rejects.toThrow(TypeError);
+    expect(calls).toEqual([]);
+  });
+
+  it("revokes a mandate rule", async () => {
+    const { adapter, calls } = writer(() => done(null, "h9"));
+    // The replay still shows rule 1 after the removal, so the check before a retry never sees it
+    // gone; the first send succeeds, so no retry runs.
+    expect(await adapter.revokeMandate(account, "1", owner)).toEqual({ txHashes: ["h9"] });
+    expect(calls.map((x) => [x.fn, scValToNative(x.args[0] as xdr.ScVal)])).toEqual([
+      ["remove_context_rule", 1],
+    ]);
+  });
+
+  it("never removes the Default rule, a rule that is not a mandate, or a missing rule", async () => {
+    const { adapter, calls } = writer(() => done());
+    await expect(adapter.revokeMandate(account, "0", owner)).rejects.toThrow("is not a mandate");
+    await expect(adapter.revokeMandate(account, "2", owner)).rejects.toThrow("is not on");
+    await expect(adapter.revokeMandate(account, "x", owner)).rejects.toThrow(TypeError);
+    expect(calls).toEqual([]);
+  });
+
+  it("reports a refused removal", async () => {
+    const { adapter } = writer(() => refused);
+    await expect(adapter.revokeMandate(account, "1", owner)).rejects.toThrow(
+      "remove_context_rule failed: refused",
+    );
   });
 });

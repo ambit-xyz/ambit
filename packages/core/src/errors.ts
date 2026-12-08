@@ -26,3 +26,18 @@ export class UnsupportedAsset extends Error {
     this.name = "UnsupportedAsset";
   }
 }
+
+/**
+ * An install did not complete. `ruleRef` names a rule the install created, if any. `rolledBack`
+ * says whether that rule was removed again: if not, the chain holds a partial mandate.
+ */
+export class MandateInstallError extends Error {
+  constructor(
+    message: string,
+    readonly ruleRef: string | null,
+    readonly rolledBack: boolean,
+  ) {
+    super(message);
+    this.name = "MandateInstallError";
+  }
+}
