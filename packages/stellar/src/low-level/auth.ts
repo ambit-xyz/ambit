@@ -4,7 +4,7 @@
 // for the smart account are signed, then the second simulation runs `__check_auth` for real
 // (verifier and policies included) and returns the footprint the transaction needs.
 
-import { type ChainId, type ContractError, required } from "@ambit/core";
+import { type ChainId, type ContractError, type OwnerSigner, required } from "@ambit/core";
 import {
   Address,
   BASE_FEE,
@@ -23,6 +23,14 @@ import { addr, struct, u32 } from "./scval.js";
 
 const sha256 = (data: Buffer): Buffer => hash(data);
 
+/** A key that signs: a Keypair held here, or an `OwnerSigner` whose key stays with the caller. */
+export type Signing = Keypair | OwnerSigner;
+
+const signerOf = (key: Signing): OwnerSigner =>
+  "address" in key
+    ? key
+    : { address: key.publicKey(), sign: async (message) => key.sign(Buffer.from(message)) };
+
 /**
  * An ed25519 key that is an External signer on `account`, used under the rules `ruleIds`.
  * Without `key`, the entry selects the rules with an empty signer map, which anyone can build.
@@ -30,7 +38,7 @@ const sha256 = (data: Buffer): Buffer => hash(data);
  */
 export type AccountSigner = {
   account: string;
-  key?: Keypair;
+  key?: Signing;
   verifier: string;
   ruleIds: number[];
 };
@@ -41,12 +49,12 @@ export type AccountSigner = {
  * `AuthDigestPreimage { account, context_rule_ids, signature_payload }`, which binds the
  * signature to this account and to the rules the signer chose.
  */
-export const signAccountEntry = (
+export const signAccountEntry = async (
   entry: xdr.SorobanAuthorizationEntry,
   signer: AccountSigner,
   networkPassphrase: string,
   expirationLedger: number,
-): void => {
+): Promise<void> => {
   const creds = entry.credentials().address();
   creds.signatureExpirationLedger(expirationLedger);
   const signaturePayload = sha256(
@@ -67,11 +75,12 @@ export const signAccountEntry = (
       signature_payload: xdr.ScVal.scvBytes(signaturePayload),
     }).toXDR(),
   );
-  const signers = signer.key
+  const key = signer.key ? signerOf(signer.key) : null;
+  const signers = key
     ? [
         new xdr.ScMapEntry({
-          key: ed25519ExternalSigner(signer.verifier, signer.key.publicKey()),
-          val: xdr.ScVal.scvBytes(signer.key.sign(digest)),
+          key: ed25519ExternalSigner(signer.verifier, key.address),
+          val: xdr.ScVal.scvBytes(Buffer.from(await key.sign(digest))),
         }),
       ]
     : [];
@@ -96,6 +105,13 @@ export type InvokeResult =
       codes: number[];
       /** The same errors with the contract that raised each, for `refusalReason`. */
       errors: ContractError[];
+      /**
+       * Worth sending again: the network did not take it (timeout, expired, bad sequence, busy).
+       * A refusal by a contract is not: it would be refused again.
+       */
+      transient: boolean;
+      /** The transaction may have been applied after all: read the chain before sending again. */
+      maybeApplied: boolean;
     };
 
 const simulationFailure = (sim: rpc.Api.SimulateTransactionErrorResponse): InvokeResult => ({
@@ -104,7 +120,12 @@ const simulationFailure = (sim: rpc.Api.SimulateTransactionErrorResponse): Invok
   error: sim.error,
   codes: contractErrorCodes(sim.events ?? []),
   errors: contractErrors(sim.events ?? []),
+  transient: false,
+  maybeApplied: false,
 });
+
+// Transaction results that mean the network did not take the transaction, not that it failed.
+const RETRYABLE_RESULTS = new Set(["txBadSeq", "txTooLate", "txInsufficientFee"]);
 
 /**
  * Calls `contract.fn(args)` from `source`, which pays the fee. Auth entries for
@@ -114,17 +135,18 @@ const simulationFailure = (sim: rpc.Api.SimulateTransactionErrorResponse): Invok
 export const invoke = async (opts: {
   network: ChainId;
   config: StellarNetworkConfig;
-  source: Keypair;
+  source: Signing;
   contract: string;
   fn: string;
   args: xdr.ScVal[];
   signer?: AccountSigner;
 }): Promise<InvokeResult> => {
   const { config } = opts;
+  const source = signerOf(opts.source);
   const server = new rpc.Server(required(config.rpcUrl, "rpcUrl", opts.network));
   const call = { contract: opts.contract, function: opts.fn, args: opts.args };
   const build = async (auth?: xdr.SorobanAuthorizationEntry[]) =>
-    new TransactionBuilder(await server.getAccount(opts.source.publicKey()), {
+    new TransactionBuilder(await server.getAccount(source.address), {
       fee: BASE_FEE,
       networkPassphrase: config.networkPassphrase,
     })
@@ -138,7 +160,7 @@ export const invoke = async (opts: {
   if (opts.signer) {
     const expiration = (await server.getLatestLedger()).sequence + 60;
     for (const entry of entries.filter(isEntryFor(opts.signer.account))) {
-      signAccountEntry(entry, opts.signer, config.networkPassphrase, expiration);
+      await signAccountEntry(entry, opts.signer, config.networkPassphrase, expiration);
     }
   }
 
@@ -146,20 +168,35 @@ export const invoke = async (opts: {
   const enforced = await server.simulateTransaction(tx);
   if (rpc.Api.isSimulationError(enforced)) return simulationFailure(enforced);
   const assembled = rpc.assembleTransaction(tx, enforced).build();
-  assembled.sign(opts.source);
+  const signature = await source.sign(assembled.hash());
+  assembled.addSignature(source.address, Buffer.from(signature).toString("base64"));
   const sent = await server.sendTransaction(assembled);
+  if (sent.status === "TRY_AGAIN_LATER") {
+    const fail = { codes: [], errors: [], transient: true, maybeApplied: false };
+    return { ok: false, stage: "submit", error: "TRY_AGAIN_LATER", ...fail };
+  }
   if (sent.status === "ERROR") {
-    const error = sent.errorResult?.toXDR("base64") ?? "rejected";
-    return { ok: false, stage: "submit", error, codes: [], errors: [] };
+    const result = sent.errorResult?.result().switch().name ?? "rejected";
+    const fail = {
+      codes: [],
+      errors: [],
+      transient: RETRYABLE_RESULTS.has(result),
+      maybeApplied: false,
+    };
+    return { ok: false, stage: "submit", error: result, ...fail };
   }
   const final = await server.pollTransaction(sent.hash, { attempts: 30 });
   if (final.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
+    // NOT_FOUND after polling: the network accepted it but it has not shown up. It may still land.
+    const notFound = final.status === rpc.Api.GetTransactionStatus.NOT_FOUND;
     return {
       ok: false,
       stage: "submit",
       error: `${final.status} (${sent.hash})`,
       codes: [],
       errors: [],
+      transient: notFound,
+      maybeApplied: notFound,
     };
   }
   const returnValue = final.returnValue ? scValToNative(final.returnValue) : undefined;
