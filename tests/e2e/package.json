@@ -1,0 +1,17 @@
+{
+  "name": "@ambit/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "End-to-end tests on Stellar testnet, against contracts deployed fresh for each run. Not published.",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && vitest run"
+  },
+  "dependencies": {
+    "@ambit/core": "workspace:*",
+    "@ambit/mandate": "workspace:*",
+    "@ambit/stellar": "workspace:*",
+    "@stellar/stellar-sdk": "16.4.1"
+  }
+}

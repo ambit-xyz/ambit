@@ -155,6 +155,21 @@ importers:
         specifier: 4.23.15
         version: 4.23.15
 
+  tests/e2e:
+    dependencies:
+      '@ambit/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@ambit/mandate':
+        specifier: workspace:*
+        version: link:../../packages/mandate
+      '@ambit/stellar':
+        specifier: workspace:*
+        version: link:../../packages/stellar
+      '@stellar/stellar-sdk':
+        specifier: 16.4.1
+        version: 16.4.1
+
 packages:
 
   '@biomejs/biome@2.6.6':

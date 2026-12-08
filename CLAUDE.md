@@ -31,6 +31,7 @@ references to private documents. Team-only context goes in `CLAUDE.local.md`, wh
 | Test TS       | `pnpm test`                                                                   |
 | Lint / format | `pnpm lint` / `pnpm format`                                                   |
 | Dashboard     | `pnpm dashboard:dev`, `pnpm dashboard:build`                                  |
+| E2E (testnet) | `stellar contract build && pnpm build && pnpm test:e2e`                       |
 | Rust test     | `cargo test`                                                                  |
 | Rust lint     | `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`     |
 | WASM          | `stellar contract build` (plain `cargo build` for wasm fails, soroban-sdk 28) |
