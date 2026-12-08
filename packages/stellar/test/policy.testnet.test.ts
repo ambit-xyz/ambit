@@ -187,6 +187,8 @@ describe("ambit-policy on testnet", () => {
     expect(paid.ok).toBe(false);
     if (paid.ok) return;
     expect(paid.codes).toContain(9006);
+    // The refusal names the contract that raised it: the network's ambit-policy.
+    expect(paid.errors).toContainEqual({ source: policy, code: 9006 });
   });
 
   it("refuses a payment no signer signed, with the Ambit code first", async () => {

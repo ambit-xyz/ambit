@@ -1,10 +1,11 @@
-import { type ChainId, required } from "@ambit/core";
+import { type ChainId, type ContractError, required } from "@ambit/core";
 import {
   Account,
   BASE_FEE,
   Contract,
   Operation,
   rpc,
+  StrKey,
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
@@ -70,19 +71,31 @@ export class ChainReadError extends Error {
  * Contract error codes in simulation diagnostic events, in the order they appear. A refused call
  * only says `Error(Auth, InvalidAction)` in its error string; the policy's own code is here.
  */
-export const contractErrorCodes = (events: xdr.DiagnosticEvent[]): number[] => {
-  const codes: number[] = [];
+export const contractErrorCodes = (events: xdr.DiagnosticEvent[]): number[] => [
+  ...new Set(contractErrors(events).map((e) => e.code)),
+];
+
+/**
+ * Contract errors in simulation diagnostic events with the contract that raised each, in the order
+ * they appear, once each. An event without a contract ID comes from the host: its source is "".
+ */
+export const contractErrors = (events: xdr.DiagnosticEvent[]): ContractError[] => {
+  const errors: ContractError[] = [];
   for (const d of events) {
-    const body = d.event().body().v0();
+    const event = d.event();
+    const id = event.contractId();
+    const source = id ? StrKey.encodeContract(id as unknown as Buffer) : "";
+    const body = event.body().v0();
     for (const v of [...body.topics(), body.data()]) {
       if (v.switch() !== xdr.ScValType.scvError()) continue;
       const err = v.error();
       if (err.switch() !== xdr.ScErrorType.sceContract()) continue;
       const code = err.contractCode();
-      if (!codes.includes(code)) codes.push(code);
+      if (!errors.some((e) => e.source === source && e.code === code))
+        errors.push({ source, code });
     }
   }
-  return codes;
+  return errors;
 };
 
 // Simulation does not check the source account, so the all-zero key with sequence 0 is enough.

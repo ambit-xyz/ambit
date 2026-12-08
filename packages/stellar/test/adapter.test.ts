@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { UnsupportedAccount, UnsupportedAsset } from "@ambit/core";
-import { scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Keypair, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { refusalReason, stellar, stellarAdapter } from "../src/adapter.js";
+import { stellar, stellarAdapter } from "../src/adapter.js";
+import { keypairSigner, stellarChain } from "../src/chain.js";
 import { compile } from "../src/compile.js";
 import { ChainReadError, createRpc } from "../src/low-level/rpc.js";
 import type { StellarNetworkConfig } from "../src/network.js";
@@ -128,28 +129,45 @@ describe("refusing what the adapter cannot vouch for", () => {
 });
 
 describe("refusalReason", () => {
+  const POLICY = capture.ambitPolicy;
+  const LIMIT = capture.spendingLimit;
+  const reason = (errors: { source: string; code: number }[]) =>
+    adapterWith().refusalReason(errors);
+
   it.each([
-    [3000, "ruleNotFound"],
-    [3002, "ruleNotApplicable"],
-    [3016, "notSigner"],
-    [3221, "periodCapReached"],
-    [9002, "wrongContract"],
-    [9003, "functionNotAllowed"],
-    [9004, "badArgs"],
-    [9005, "fromNotAccount"],
-    [9006, "payeeNotAllowed"],
-    [9007, "amountNotPositive"],
-    [9008, "amountAboveCap"],
-    [9011, "noSigner"],
-    [3223, "noSigner"],
-  ])("%i → %s", (code, reason) => {
-    expect(refusalReason([code])).toBe(reason);
+    [account, 3000, "ruleNotFound"],
+    [account, 3002, "ruleNotApplicable"],
+    [account, 3016, "notSigner"],
+    [LIMIT, 3221, "periodCapReached"],
+    [LIMIT, 3223, "noSigner"],
+    [POLICY, 9002, "wrongContract"],
+    [POLICY, 9003, "functionNotAllowed"],
+    [POLICY, 9004, "badArgs"],
+    [POLICY, 9005, "fromNotAccount"],
+    [POLICY, 9006, "payeeNotAllowed"],
+    [POLICY, 9007, "amountNotPositive"],
+    [POLICY, 9008, "amountAboveCap"],
+    [POLICY, 9011, "noSigner"],
+  ])("%s raising %i → %s", (source, code, expected) => {
+    expect(reason([{ source, code }])).toBe(expected);
   });
 
-  it("takes the first code it knows and maps the rest to unknown", () => {
-    expect(refusalReason([1, 9006, 3221])).toBe("payeeNotAllowed");
-    expect(refusalReason([3224])).toBe("unknown");
-    expect(refusalReason([])).toBe("unknown");
+  it("reads a code by the contract that raised it", () => {
+    // 9006 from a contract that is not the network's ambit-policy, for example an old deployment.
+    expect(reason([{ source: account, code: 9006 }])).toBe("unknown");
+    expect(reason([{ source: POLICY, code: 3221 }])).toBe("unknown");
+  });
+
+  it("takes the first error it knows and maps the rest to unknown", () => {
+    expect(
+      reason([
+        { source: "", code: 1 },
+        { source: POLICY, code: 9006 },
+        { source: LIMIT, code: 3221 },
+      ]),
+    ).toBe("payeeNotAllowed");
+    expect(reason([{ source: LIMIT, code: 3224 }])).toBe("unknown");
+    expect(reason([])).toBe("unknown");
   });
 });
 
@@ -171,7 +189,7 @@ describe("factory and compile", () => {
     const now = new Date("2026-11-20T00:00:00Z");
     const adapter = stellar({ network: NETWORK, config });
     expect(adapter.chain).toBe(NETWORK);
-    expect(adapter.compile(mandate, { currentPosition: 1_000_000, now })).toEqual(
+    expect(adapter.compile(mandate, { position: 1_000_000, time: now })).toEqual(
       compile(mandate, {
         network: NETWORK,
         now,
@@ -183,5 +201,34 @@ describe("factory and compile", () => {
       }),
     );
     expect(captureAsset().contract).toBe(capture.token);
+  });
+});
+
+describe("currentPosition", () => {
+  it("is the latest ledger and its close time", async () => {
+    expect(await adapterWith().currentPosition()).toEqual({
+      position: CAPTURE_LEDGER,
+      time: new Date(CAPTURE_CLOSE_TIME * 1000),
+    });
+  });
+});
+
+describe("stellarChain", () => {
+  it("serves the stellar namespace and builds an adapter from a config entry", () => {
+    const entry = JSON.parse(
+      readFileSync(new URL("../../../config/networks.json", import.meta.url), "utf8"),
+    )["stellar:testnet"] as Record<string, unknown>;
+    expect(stellarChain.namespace).toBe("stellar");
+    expect(stellarChain.createAdapter({ network: NETWORK, entry }).chain).toBe(NETWORK);
+  });
+
+  it("signs for the owner with a Stellar secret, asynchronously", async () => {
+    const key = Keypair.random();
+    const signer = stellarChain.signerFromSecret(key.secret());
+    expect(signer.address).toBe(key.publicKey());
+    const message = new Uint8Array(32).fill(7);
+    const signature = await signer.sign(message);
+    expect(key.verify(Buffer.from(message), Buffer.from(signature))).toBe(true);
+    expect(keypairSigner(key.secret()).address).toBe(key.publicKey());
   });
 });

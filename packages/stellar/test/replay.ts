@@ -1,6 +1,13 @@
 // Test helpers: a fake RPC server that replays responses captured from testnet.
 import { readFileSync } from "node:fs";
-import { Address, type rpc, scValToNative, type Transaction, xdr } from "@stellar/stellar-sdk";
+import {
+  Address,
+  type rpc,
+  StrKey,
+  scValToNative,
+  type Transaction,
+  xdr,
+} from "@stellar/stellar-sdk";
 import type { RpcServer } from "../src/low-level/rpc.js";
 import type { StellarNetworkConfig } from "../src/network.js";
 import { loadNetwork } from "./testnet.js";
@@ -52,13 +59,16 @@ export const captureConfig = (): StellarNetworkConfig => {
   };
 };
 
-/** A diagnostic event carrying one contract error, as a refused simulation reports it. */
-export const errorEvent = (code: number): xdr.DiagnosticEvent =>
+/**
+ * A diagnostic event carrying one contract error, as a refused simulation reports it, raised by
+ * `contract` (or by the host when absent).
+ */
+export const errorEvent = (code: number, contract?: string): xdr.DiagnosticEvent =>
   new xdr.DiagnosticEvent({
     inSuccessfulContractCall: false,
     event: new xdr.ContractEvent({
       ext: new xdr.ExtensionPoint(0),
-      contractId: null,
+      contractId: contract ? (StrKey.decodeContract(contract) as unknown as xdr.Hash) : null,
       type: xdr.ContractEventType.diagnostic(),
       body: new xdr.ContractEventBody(
         0,
@@ -104,7 +114,7 @@ export const replayServer = (overrides: { instanceEntryXdr?: string; ledger?: nu
       if (view.retval === undefined) {
         return {
           error: `HostError: Error(Contract, #${view.codes?.[0]})`,
-          events: (view.codes ?? []).map(errorEvent),
+          events: (view.codes ?? []).map((code) => errorEvent(code, view.contract)),
           latestLedger: at(view.latestLedger),
         } as unknown as rpc.Api.SimulateTransactionResponse;
       }
