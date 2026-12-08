@@ -18,7 +18,8 @@
     "deploy:account": "pnpm --filter @ambit/scripts deploy:account",
     "deploy:policy": "pnpm --filter @ambit/scripts deploy:policy",
     "test:testnet": "pnpm --filter @ambit/stellar test:testnet",
-    "compile:mandate": "pnpm --filter @ambit/scripts compile:mandate"
+    "compile:mandate": "pnpm --filter @ambit/scripts compile:mandate",
+    "ambit": "node packages/cli/dist/index.js"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",

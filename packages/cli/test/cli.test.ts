@@ -1,0 +1,461 @@
+import { chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  type ChainAdapter,
+  type ChainModule,
+  MandateInstallError,
+  type OnChainMandate,
+  type OwnerSigner,
+  UnsupportedAsset,
+} from "@ambit/core";
+import { type Mandate, mandateHash } from "@ambit/mandate";
+import { stellarChain } from "@ambit/stellar";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { Deps } from "../src/io.js";
+import { run } from "../src/program.js";
+
+const NETWORK = "stellar:testnet";
+const CONFIG = new URL("../../../config/networks.json", import.meta.url);
+const AT = { position: 1_000_000, time: new Date("2026-11-20T00:00:00Z") };
+const UNIT = 10_000_000n;
+/** The owner's key, as the fake chain package reads it. */
+const OWNER = { secret: "owner-secret", address: "G-OWNER" };
+
+const basic = JSON.parse(
+  await readFile(
+    new URL("../../../tests/fixtures/mandates/valid/basic.json", import.meta.url),
+    "utf8",
+  ),
+) as Mandate;
+const HASH = mandateHash(basic);
+
+/** The rule `basic` would be on, as the chain reports it. */
+const onChain = (over: Partial<OnChainMandate> = {}): OnChainMandate => ({
+  chain: NETWORK,
+  account: basic.account,
+  ruleRef: "1",
+  name: `ambit:${HASH.slice(0, 8)}`,
+  mandateHash: HASH,
+  agents: [basic.agent.signer.publicKey],
+  payees: basic.payees,
+  asset: basic.asset,
+  decimals: 7,
+  maxPerPayment: 20n * UNIT,
+  period: { limit: 100n * UNIT, spent: 3n * UNIT, length: 17280, lengthUnit: "ledger" },
+  validUntil: { position: AT.position + 1000, unit: "ledger", approxTime: "2026-11-20T01:23:20Z" },
+  installState: "complete",
+  ...over,
+});
+
+/** A chain with the given rules on it. Compile is the real Stellar one; writes are recorded. */
+const fakeChain = (rules: OnChainMandate[] = []) => {
+  const writes: { fn: string; owner: string; args: unknown[] }[] = [];
+  const state = {
+    rules,
+    install: async (): Promise<{ ruleRef: string; txHashes: string[] }> => ({
+      ruleRef: "4",
+      txHashes: ["h1", "h2"],
+    }),
+    read: async (account: string, ref: string): Promise<OnChainMandate | null> =>
+      rules.find((r) => r.account === account && r.ruleRef === ref) ?? null,
+  };
+  const module: ChainModule = {
+    namespace: "stellar",
+    createAdapter: (opts) => {
+      const real = stellarChain.createAdapter(opts);
+      const adapter: ChainAdapter = {
+        chain: opts.network,
+        currentPosition: async () => AT,
+        compile: (m, at) => real.compile(m, at),
+        listMandates: async (account) => state.rules.filter((r) => r.account === account),
+        readMandate: (account, ref) => state.read(account, ref),
+        installMandate: async (compiled, owner: OwnerSigner) => {
+          writes.push({ fn: "install", owner: owner.address, args: [compiled] });
+          return state.install();
+        },
+        revokeMandate: async (account, ruleRef, owner) => {
+          writes.push({ fn: "revoke", owner: owner.address, args: [account, ruleRef] });
+          return { txHashes: ["h9"] };
+        },
+        refusalReason: () => "unknown",
+      };
+      return adapter;
+    },
+    // Like a real chain package, it may quote a bad secret in its error.
+    signerFromSecret: (secret) => {
+      if (secret !== OWNER.secret) throw new Error(`bad secret: ${secret}`);
+      return { address: OWNER.address, sign: async () => new Uint8Array(64) };
+    },
+  };
+  return { module, writes, state };
+};
+
+let dir: string;
+let ownerFile: string;
+let mandateFile: string;
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "ambit-cli-"));
+  ownerFile = join(dir, "owner.key");
+  await writeFile(ownerFile, `${OWNER.secret}\n`);
+  await chmod(ownerFile, 0o600);
+  mandateFile = await mandateAt("mandate.json", basic);
+});
+
+const mandateAt = async (name: string, m: unknown) => {
+  const file = join(dir, name);
+  await writeFile(file, `${JSON.stringify(m, null, 2)}\n`);
+  return file;
+};
+
+/** Runs the CLI against `chain` and collects what it prints. */
+const cli = async (
+  args: string[],
+  chain = fakeChain(),
+  over: Partial<Deps> & { answers?: string[] } = {},
+) => {
+  const out: string[] = [];
+  const err: string[] = [];
+  const questions: string[] = [];
+  const answers = [...(over.answers ?? [])];
+  const identityCalls: string[] = [];
+  const deps: Deps = {
+    modules: [chain.module],
+    identities: {
+      stellar: async (name) => {
+        identityCalls.push(name);
+        return OWNER.secret;
+      },
+    },
+    out: (t) => out.push(t),
+    err: (t) => err.push(t),
+    interactive: false,
+    ask: async (q) => {
+      questions.push(q);
+      return answers.shift() ?? "";
+    },
+    defaultConfig: CONFIG,
+    ...over,
+  };
+  const code = await run(args, deps);
+  return {
+    code,
+    out: out.join("\n"),
+    err: err.join("\n"),
+    questions,
+    identityCalls,
+    writes: chain.writes,
+  };
+};
+
+describe("mandate create", () => {
+  const create = (...extra: string[]) => [
+    "mandate",
+    "create",
+    mandateFile,
+    "--owner-file",
+    ownerFile,
+    "--out",
+    join(dir, "out", "m.json"),
+    ...extra,
+  ];
+
+  it("shows a preview, installs with the owner's key and copies the file", async () => {
+    const r = await cli(create("--yes"));
+    expect(r.err).toBe("");
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(`Hash          ${HASH}`);
+    expect(r.out).toContain("at most 100 USDC per day");
+    expect(r.out).toContain(`The owner ${OWNER.address} signs the install`);
+    expect(r.out).toContain("Installed as rule 4");
+    expect(r.out).toContain("Transactions: h1, h2");
+    expect(r.writes).toEqual([{ fn: "install", owner: OWNER.address, args: [expect.anything()] }]);
+    expect(await readFile(join(dir, "out", "m.json"), "utf8")).toBe(
+      await readFile(mandateFile, "utf8"),
+    );
+  });
+
+  it("refuses to sign without a terminal unless --yes is given", async () => {
+    const r = await cli(create());
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("no terminal to confirm on");
+    expect(r.out).toContain("Hash"); // the preview was shown
+    expect(r.writes).toEqual([]);
+    await expect(readFile(join(dir, "out", "m.json"))).rejects.toThrow();
+  });
+
+  it("asks on a terminal and signs only on yes", async () => {
+    const no = await cli(create(), fakeChain(), { interactive: true, answers: ["n"] });
+    expect(no.questions).toEqual(["Sign and install this mandate? [y/N] "]);
+    expect(no.err).toContain("cancelled, nothing was signed");
+    expect(no.writes).toEqual([]);
+
+    const yes = await cli(create(), fakeChain(), { interactive: true, answers: ["y"] });
+    expect(yes.code).toBe(0);
+    expect(yes.writes).toHaveLength(1);
+  });
+
+  it("lists every validation error and reads no key", async () => {
+    mandateFile = await mandateAt("bad.json", {
+      ...basic,
+      limits: { ...basic.limits, maxPerPayment: "200" },
+      payees: [basic.account],
+    });
+    const identities = { stellar: async () => expect.fail("the key was read") };
+    const r = await cli(
+      ["mandate", "create", mandateFile, "--owner", "alice", "--yes"],
+      fakeChain(),
+      { identities },
+    );
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("is not a valid mandate for stellar:testnet");
+    expect(r.err).toContain("The cap per payment is larger than the cap per period.");
+    expect(r.writes).toEqual([]);
+  });
+
+  it("refuses a second active mandate for the same agent and asset, even an incomplete one", async () => {
+    const other = { mandateHash: "ab".repeat(32), ruleRef: "2" };
+    for (const rule of [onChain(other), onChain({ ...other, installState: "incomplete" })]) {
+      const r = await cli(create("--yes"), fakeChain([rule]));
+      expect(r.code).toBe(1);
+      expect(r.err).toContain("This agent already has an active mandate on this account.");
+      expect(r.err).toContain("Rule 2");
+      expect(r.writes).toEqual([]);
+    }
+  });
+
+  it("allows a new mandate when the agent's other one has expired or is on another asset", async () => {
+    const expired = onChain({
+      mandateHash: "ab".repeat(32),
+      validUntil: { position: AT.position - 1, unit: "ledger", approxTime: null },
+    });
+    const elsewhere = onChain({
+      mandateHash: "cd".repeat(32),
+      asset: { symbol: "EURC", contract: "C".padEnd(56, "A") },
+    });
+    const r = await cli(create("--yes"), fakeChain([expired, elsewhere]));
+    expect(r.code).toBe(0);
+  });
+
+  it("refuses the same mandate twice", async () => {
+    const r = await cli(create("--yes"), fakeChain([onChain()]));
+    expect(r.err).toContain("already installed as rule 1");
+    expect(r.writes).toEqual([]);
+  });
+
+  it("warns that the chain does not check a start date in the future", async () => {
+    mandateFile = await mandateAt("later.json", { ...basic, validFrom: "2026-12-01T00:00:00Z" });
+    const r = await cli(create("--yes"));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("Warning: the mandate starts on 2026-12-01T00:00:00Z");
+  });
+
+  it("refuses before signing when --out holds another file", async () => {
+    await writeFile(join(dir, "taken.json"), "{}");
+    const r = await cli([
+      "mandate",
+      "create",
+      mandateFile,
+      "--owner-file",
+      ownerFile,
+      "--out",
+      join(dir, "taken.json"),
+      "--yes",
+    ]);
+    expect(r.err).toContain("already exists with other content");
+    expect(r.writes).toEqual([]);
+  });
+
+  it("reports a failed install and keeps no copy", async () => {
+    const chain = fakeChain();
+    chain.state.install = async () => {
+      throw new MandateInstallError(
+        "add_policy failed: refused. Rule 4 was removed again.",
+        "4",
+        true,
+      );
+    };
+    const r = await cli(create("--yes"), chain);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("Rule 4 was removed again");
+    await expect(readFile(join(dir, "out", "m.json"))).rejects.toThrow();
+  });
+});
+
+describe("owner key", () => {
+  const create = (...owner: string[]) => [
+    "mandate",
+    "create",
+    mandateFile,
+    "--out",
+    join(dir, "m.json"),
+    "--yes",
+    ...owner,
+  ];
+
+  it("reads a named identity from the chain's key store", async () => {
+    const r = await cli(create("--owner", "alice"));
+    expect(r.code).toBe(0);
+    expect(r.identityCalls).toEqual(["alice"]);
+    expect(r.writes[0]?.owner).toBe(OWNER.address);
+  });
+
+  it("refuses a name that could pass as an option", async () => {
+    const r = await cli(create("--owner=-rf"));
+    expect(r.err).toContain("not an identity name");
+    expect(r.identityCalls).toEqual([]);
+  });
+
+  it("needs exactly one source", async () => {
+    expect((await cli(create())).err).toContain("pass --owner <name> or --owner-file <path>");
+    const both = await cli(create("--owner", "alice", "--owner-file", ownerFile));
+    expect(both.code).not.toBe(0);
+    expect(both.err).toContain("cannot be used with option '--owner-file");
+  });
+
+  it("does not repeat a bad secret back", async () => {
+    await writeFile(ownerFile, "not-a-secret-value");
+    const r = await cli(create("--owner-file", ownerFile));
+    expect(r.err).toContain("does not hold a secret key for stellar:testnet");
+    expect(r.err).not.toContain("not-a-secret-value");
+  });
+
+  it("warns about a key file others can read", async () => {
+    await chmod(ownerFile, 0o644);
+    const r = await cli(create("--owner-file", ownerFile));
+    expect(r.err).toContain("other users of this machine can read");
+  });
+});
+
+describe("mandate show", () => {
+  it("finds the rule by the file's hash", async () => {
+    const r = await cli(["mandate", "show", mandateFile], fakeChain([onChain()]));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(`Rule          1 on ${basic.account}`);
+    expect(r.out).toContain(`${HASH} (matches the file)`);
+    expect(r.out).toContain("at most 100 USDC per 17280 ledgers, 3 USDC spent");
+    expect(r.out).toContain("ledger 1001000");
+  });
+
+  it("says so when no rule holds the mandate", async () => {
+    const r = await cli(["mandate", "show", mandateFile], fakeChain([]));
+    expect(r.code).toBe(1);
+    expect(r.err).toContain(`no rule on ${basic.account} holds this mandate (hash ${HASH})`);
+  });
+
+  it("compares a named rule with the file", async () => {
+    const other = onChain({ mandateHash: "ab".repeat(32), installState: "incomplete" });
+    const r = await cli(["mandate", "show", mandateFile, "--rule", "1"], fakeChain([other]));
+    expect(r.out).toContain(`does NOT match the file, whose hash is ${HASH}`);
+    expect(r.out).toContain("incomplete: the period cap is missing");
+  });
+
+  it("reads a rule without the file", async () => {
+    const args = ["mandate", "show", "--account", basic.account, "--rule", "1"];
+    expect((await cli(args, fakeChain([onChain()]))).err).toContain("pass --network <id>");
+    const r = await cli([...args, "--network", NETWORK], fakeChain([onChain()]));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(`Hash          ${HASH}\n`);
+  });
+});
+
+describe("mandate revoke", () => {
+  const owner = () => ["--owner-file", ownerFile];
+
+  it("removes the rule that holds the file's mandate", async () => {
+    const r = await cli(
+      ["mandate", "revoke", mandateFile, ...owner(), "-y"],
+      fakeChain([onChain()]),
+    );
+    expect(r.code).toBe(0);
+    expect(r.writes).toEqual([{ fn: "revoke", owner: OWNER.address, args: [basic.account, "1"] }]);
+    expect(r.out).toContain("Revoked rule 1");
+  });
+
+  it("works from the account and rule alone", async () => {
+    const r = await cli(
+      ["mandate", "revoke", "--network", NETWORK, "--account", basic.account, "--rule", "1"].concat(
+        owner(),
+        ["--yes"],
+      ),
+      fakeChain([onChain()]),
+    );
+    expect(r.code).toBe(0);
+    expect(r.writes[0]?.args).toEqual([basic.account, "1"]);
+  });
+
+  it("refuses a named rule that holds another mandate than the file", async () => {
+    const other = onChain({ mandateHash: "ab".repeat(32) });
+    const r = await cli(
+      ["mandate", "revoke", mandateFile, "--rule", "1", ...owner(), "--yes"],
+      fakeChain([other]),
+    );
+    expect(r.err).toContain("holds another mandate");
+    expect(r.writes).toEqual([]);
+  });
+
+  it("refuses a rule that is not a mandate", async () => {
+    const r = await cli(
+      ["mandate", "revoke", mandateFile, "--rule", "0", ...owner(), "--yes"],
+      fakeChain([onChain()]),
+    );
+    expect(r.err).toContain("rule 0 on");
+    expect(r.writes).toEqual([]);
+  });
+
+  it("still revokes a rule on an asset the config does not list", async () => {
+    const chain = fakeChain();
+    chain.state.read = async (account, ref) => {
+      throw new UnsupportedAsset(account, ref, "C".padEnd(56, "B"));
+    };
+    const r = await cli(
+      ["mandate", "revoke", mandateFile, "--rule", "3", ...owner(), "--yes"],
+      chain,
+    );
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("its details cannot be shown");
+    expect(r.writes[0]?.args).toEqual([basic.account, "3"]);
+  });
+
+  it("asks before revoking", async () => {
+    const r = await cli(["mandate", "revoke", mandateFile, ...owner()], fakeChain([onChain()]), {
+      interactive: true,
+      answers: [""],
+    });
+    expect(r.questions).toEqual(["Revoke this mandate? [y/N] "]);
+    expect(r.writes).toEqual([]);
+  });
+});
+
+describe("mandate export --ap2", () => {
+  it("maps the overlapping fields and keeps the rest under ambit", async () => {
+    const r = await cli(["mandate", "export", mandateFile, "--ap2"]);
+    expect(r.code).toBe(0);
+    const ap2 = JSON.parse(r.out) as Record<string, unknown>;
+    expect(ap2).toMatchObject({
+      natural_language_description: basic.description,
+      merchants: basic.payees,
+      intent_expiry: basic.validUntil,
+      ambit: { mandateHash: HASH, limits: basic.limits, validFrom: basic.validFrom },
+    });
+  });
+
+  it("exports an expired mandate but not an invalid one", async () => {
+    const old = await mandateAt("old.json", {
+      ...basic,
+      validFrom: "2020-01-01T00:00:00Z",
+      validUntil: "2020-02-01T00:00:00Z",
+    });
+    expect((await cli(["mandate", "export", old, "--ap2"])).code).toBe(0);
+    const bad = await mandateAt("bad.json", { ...basic, payees: [basic.account] });
+    const r = await cli(["mandate", "export", bad, "--ap2"]);
+    expect(r.err).toContain("The account cannot pay itself.");
+  });
+
+  it("needs a format", async () => {
+    const r = await cli(["mandate", "export", mandateFile]);
+    expect(r.code).not.toBe(0);
+    expect(r.err).toContain("--ap2");
+  });
+});
