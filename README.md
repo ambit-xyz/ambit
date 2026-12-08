@@ -17,7 +17,8 @@ packages/cli             `ambit` command
 apps/dashboard           owner dashboard (Next.js, static export)
 config/networks.json     per-network addresses
 scripts/                 deploy scripts (smart account on testnet)
-tests/                   e2e and shared fixtures
+tests/e2e                rule matrix on testnet, against contracts deployed per run
+tests/fixtures           tables shared by the Rust and TypeScript tests
 ```
 
 ## Requirements
@@ -36,6 +37,7 @@ pnpm test             # vitest
 pnpm lint             # biome
 pnpm dashboard:dev
 pnpm test:testnet     # needs network, deploys a fresh account on testnet
+pnpm test:e2e         # needs network and `stellar contract build`, see tests/e2e/README.md
 pnpm deploy:account --network stellar:testnet --owner G...
 
 cargo test            # contracts
