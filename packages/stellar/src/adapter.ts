@@ -23,33 +23,34 @@ export type StellarAdapterOptions = {
   rpcUrl?: string;
 };
 
-/** The first code found in this table names the reason (codes come innermost first). */
-const REFUSALS: Record<number, RefusalReason> = {
-  3000: "ruleNotFound",
-  // The account's UnvalidatedContext: expired, a call to another contract, or a signer not on the
-  // rule. The chain cannot tell them apart.
-  3002: "ruleNotApplicable",
-  3016: "notSigner",
-  3221: "periodCapReached",
-  9002: "wrongContract",
-  9003: "functionNotAllowed",
-  9004: "badArgs",
-  9005: "fromNotAccount",
-  9006: "payeeNotAllowed",
-  9007: "amountNotPositive",
-  9008: "amountAboveCap",
-  9011: "noSigner",
-  // The spending limit's NotAllowed is also raised for a call that is not `transfer`, but on a
-  // mandate rule ambit-policy runs first and refuses those (9003), so here it means no signer.
-  3223: "noSigner",
-};
-
-export const refusalReason = (codes: number[]): RefusalReason => {
-  for (const code of codes) {
-    const reason = REFUSALS[code];
-    if (reason) return reason;
-  }
-  return "unknown";
+/** Reasons by the contract that raised the code. Any contract but the two policies is the account. */
+const REFUSALS: Record<
+  "account" | "ambitPolicy" | "spendingLimit",
+  Record<number, RefusalReason>
+> = {
+  account: {
+    3000: "ruleNotFound",
+    // UnvalidatedContext: expired, a call to another contract, or a signer not on the rule. The
+    // chain cannot tell them apart.
+    3002: "ruleNotApplicable",
+    3016: "notSigner",
+  },
+  ambitPolicy: {
+    9002: "wrongContract",
+    9003: "functionNotAllowed",
+    9004: "badArgs",
+    9005: "fromNotAccount",
+    9006: "payeeNotAllowed",
+    9007: "amountNotPositive",
+    9008: "amountAboveCap",
+    9011: "noSigner",
+  },
+  spendingLimit: {
+    3221: "periodCapReached",
+    // NotAllowed is also raised for a call that is not `transfer`, but on a mandate rule
+    // ambit-policy runs first and refuses those (9003), so here it means no signer.
+    3223: "noSigner",
+  },
 };
 
 /** The Stellar `ChainAdapter`. Reads only: it never signs or submits. */
@@ -154,11 +155,16 @@ export const stellarAdapter = (
   return {
     chain: network,
 
-    compile: (mandate, ctx): CompileResult =>
+    async currentPosition() {
+      const latest = await rpc.latestLedger();
+      return { position: latest.sequence, time: latest.closeTime };
+    },
+
+    compile: (mandate, at): CompileResult =>
       compile(mandate, {
         network,
-        now: ctx.now,
-        currentLedger: ctx.currentPosition,
+        now: at.time,
+        currentLedger: at.position,
         assets: config.assets,
         ed25519Verifier: field(config.verifiers.ed25519, "verifiers.ed25519"),
         ambitPolicy: field(config.policies.ambitPolicy, "policies.ambitPolicy"),
@@ -198,6 +204,20 @@ export const stellarAdapter = (
       return mandates;
     },
 
-    refusalReason,
+    // The first error the table knows names the reason. Errors come innermost first.
+    refusalReason(errors) {
+      const { ambitPolicy, spendingLimit } = config.policies;
+      for (const { source, code } of errors) {
+        const from =
+          source === ambitPolicy
+            ? "ambitPolicy"
+            : source === spendingLimit
+              ? "spendingLimit"
+              : "account";
+        const reason = REFUSALS[from][code];
+        if (reason) return reason;
+      }
+      return "unknown";
+    },
   };
 };

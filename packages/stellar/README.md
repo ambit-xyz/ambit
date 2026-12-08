@@ -6,10 +6,10 @@ helpers that read and write Soroban contracts.
 
 ## Entry points
 
-| Import                     | What                                                             | For                              |
-| -------------------------- | ---------------------------------------------------------------- | -------------------------------- |
-| `@ambit/stellar`           | `stellar` (the adapter), `compile`, `stellarConfig`, their types | every package and app            |
-| `@ambit/stellar/low-level` | RPC, account and policy helpers whose signatures use SDK types   | `scripts/` and this package only |
+| Import                     | What                                                                                              | For                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `@ambit/stellar`           | `stellarChain`, `stellar` (the adapter), `compile`, `stellarConfig`, `keypairSigner`, their types | every package and app            |
+| `@ambit/stellar/low-level` | RPC, account and policy helpers whose signatures use SDK types                                    | `scripts/` and this package only |
 
 The main entry keeps SDK types out of its signatures, so callers work with plain data.
 
@@ -38,13 +38,18 @@ import { stellar, stellarConfig } from "@ambit/stellar";
 const adapter = stellar({ network: "stellar:testnet", config });
 await adapter.listMandates("C…"); // every Ambit mandate on the account, as OnChainMandate
 await adapter.readMandate("C…", "1"); // one rule, or null if removed or not a mandate
-adapter.refusalReason([9006]); // "payeeNotAllowed"
+await adapter.currentPosition(); // { position: <latest ledger>, time: <its close time> }
+adapter.refusalReason([{ source: ambitPolicy, code: 9006 }]); // "payeeNotAllowed"
 ```
 
 - Before reading, it checks that the account runs the account build in `config`, on every call,
   and throws `UnsupportedAccount` if not.
 - A mandate on an asset `config` does not list throws `UnsupportedAsset`, from `listMandates` as
   well: without the asset's decimals its amounts cannot be read.
+- `refusalReason` reads each code by the contract that raised it: the account, the network's
+  `ambit-policy` or its spending limit. A code from another contract is `unknown`.
+- `stellarChain` is the `ChainModule` for apps that pick a chain by namespace: it builds the
+  adapter from a config entry and an owner signer from a secret key.
 - A rule is a mandate only if it lists the network's `ambit-policy`. Without the spending limit it
   reads as `installState: "incomplete"` with `period: null`.
 - `period.spent` is summed from the spending history inside the window, not taken from the

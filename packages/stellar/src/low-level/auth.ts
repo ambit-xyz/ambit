@@ -4,7 +4,7 @@
 // for the smart account are signed, then the second simulation runs `__check_auth` for real
 // (verifier and policies included) and returns the footprint the transaction needs.
 
-import { type ChainId, required } from "@ambit/core";
+import { type ChainId, type ContractError, required } from "@ambit/core";
 import {
   Address,
   BASE_FEE,
@@ -18,7 +18,7 @@ import {
 } from "@stellar/stellar-sdk";
 import type { StellarNetworkConfig } from "../network.js";
 import { ed25519ExternalSigner } from "./account.js";
-import { contractErrorCodes } from "./rpc.js";
+import { contractErrorCodes, contractErrors } from "./rpc.js";
 import { addr, struct, u32 } from "./scval.js";
 
 const sha256 = (data: Buffer): Buffer => hash(data);
@@ -89,13 +89,21 @@ export type InvokeResult =
    * inside `__check_auth` reaches the caller only as `Error(Auth, InvalidAction)`. The policy's
    * own code is in the diagnostic events, which is where these come from.
    */
-  | { ok: false; stage: "simulate" | "submit"; error: string; codes: number[] };
+  | {
+      ok: false;
+      stage: "simulate" | "submit";
+      error: string;
+      codes: number[];
+      /** The same errors with the contract that raised each, for `refusalReason`. */
+      errors: ContractError[];
+    };
 
 const simulationFailure = (sim: rpc.Api.SimulateTransactionErrorResponse): InvokeResult => ({
   ok: false,
   stage: "simulate",
   error: sim.error,
   codes: contractErrorCodes(sim.events ?? []),
+  errors: contractErrors(sim.events ?? []),
 });
 
 /**
@@ -142,11 +150,17 @@ export const invoke = async (opts: {
   const sent = await server.sendTransaction(assembled);
   if (sent.status === "ERROR") {
     const error = sent.errorResult?.toXDR("base64") ?? "rejected";
-    return { ok: false, stage: "submit", error, codes: [] };
+    return { ok: false, stage: "submit", error, codes: [], errors: [] };
   }
   const final = await server.pollTransaction(sent.hash, { attempts: 30 });
   if (final.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
-    return { ok: false, stage: "submit", error: `${final.status} (${sent.hash})`, codes: [] };
+    return {
+      ok: false,
+      stage: "submit",
+      error: `${final.status} (${sent.hash})`,
+      codes: [],
+      errors: [],
+    };
   }
   const returnValue = final.returnValue ? scValToNative(final.returnValue) : undefined;
   return { ok: true, hash: sent.hash, ledger: final.ledger, returnValue };

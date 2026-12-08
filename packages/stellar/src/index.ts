@@ -1,4 +1,5 @@
 export { type StellarAdapterOptions, stellar } from "./adapter.js";
+export { keypairSigner, stellarChain } from "./chain.js";
 export {
   type AmbitPolicyParams,
   type CompileContext,

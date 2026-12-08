@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ChainReadError,
   contractErrorCodes,
+  contractErrors,
   createRpc,
   type RpcServer,
 } from "../src/low-level/rpc.js";
@@ -118,5 +119,23 @@ describe("contractErrorCodes", () => {
     expect(
       contractErrorCodes([errorEvent(3002), other, errorEvent(9006), errorEvent(3002)]),
     ).toEqual([3002, 9006]);
+  });
+});
+
+describe("contractErrors", () => {
+  const POLICY = captureConfig().policies.ambitPolicy as string;
+
+  it("keeps the contract that raised each error, once per contract and code", () => {
+    const events = [
+      errorEvent(9006, POLICY),
+      errorEvent(9006, POLICY),
+      errorEvent(3002, ACCOUNT),
+      errorEvent(7),
+    ];
+    expect(contractErrors(events)).toEqual([
+      { source: POLICY, code: 9006 },
+      { source: ACCOUNT, code: 3002 },
+      { source: "", code: 7 },
+    ]);
   });
 });
