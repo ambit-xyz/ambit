@@ -86,6 +86,8 @@ pub struct Mandate {
     pub payees: std::vec::Vec<Address>,
     pub max_per_payment: i128,
     pub period_cap: i128,
+    /// Length of the period cap's rolling window, in ledgers.
+    pub period: u32,
     pub valid_until: Option<u32>,
 }
 
@@ -176,6 +178,7 @@ impl World {
             payees: std::vec![w.payee.clone()],
             max_per_payment: CAP,
             period_cap: PERIOD_CAP,
+            period: PERIOD,
             valid_until,
         });
         w
@@ -190,6 +193,7 @@ impl World {
             payees: std::vec![w.payee.clone()],
             max_per_payment: CAP,
             period_cap: PERIOD_CAP,
+            period: PERIOD,
             valid_until,
         });
         w
@@ -199,7 +203,7 @@ impl World {
     /// second policy so the two run in that order.
     pub fn install(&mut self, m: &Mandate) {
         self.add_rule(m);
-        self.add_limit(m.period_cap);
+        self.add_limit(m.period_cap, m.period);
     }
 
     /// First transaction of a mandate: the rule, with `ambit-policy` as its only policy.
@@ -237,11 +241,11 @@ impl World {
     }
 
     /// Second transaction of a mandate: the spending limit, after `ambit-policy`.
-    pub fn add_limit(&mut self, period_cap: i128) {
+    pub fn add_limit(&mut self, period_cap: i128, period: u32) {
         let env = &self.env;
         let limit = oz_spending_limit::SpendingLimitAccountParams {
             spending_limit: period_cap,
-            period_ledgers: PERIOD,
+            period_ledgers: period,
         };
         let args: Vec<Val> = vec![
             env,
@@ -267,6 +271,19 @@ impl World {
             &args,
         );
         self.account().remove_policy(&self.rule_id, &self.limit_id);
+    }
+
+    /// The owner removes the mandate rule.
+    pub fn revoke(&self) {
+        let args: Vec<Val> = vec![&self.env, self.rule_id.into_val(&self.env)];
+        self.sign_as(
+            &self.owner,
+            OWNER_RULE,
+            &self.account,
+            "remove_context_rule",
+            &args,
+        );
+        self.account().remove_context_rule(&self.rule_id);
     }
 
     pub fn account(&self) -> oz_account::Client<'_> {
@@ -507,6 +524,11 @@ impl World {
     /// Moves the ledger forward.
     pub fn advance(&self, ledgers: u32) {
         self.env.ledger().with_mut(|l| l.sequence_number += ledgers);
+    }
+
+    /// Sets the ledger the next call runs at.
+    pub fn set_ledger(&self, sequence: u32) {
+        self.env.ledger().with_mut(|l| l.sequence_number = sequence);
     }
 }
 

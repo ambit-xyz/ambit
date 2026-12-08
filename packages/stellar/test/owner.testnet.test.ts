@@ -1,4 +1,4 @@
-import { type ChainAdapter, MandateInstallError } from "@ambit/core";
+import { type ChainAdapter, MandateInstallError, preCheck } from "@ambit/core";
 import { mandateHash } from "@ambit/mandate";
 import {
   Asset,
@@ -52,14 +52,14 @@ describe("owner flow on testnet", () => {
     lastWrite = (await server.getLatestLedger()).sequence;
   };
 
-  const pay = (ruleRef: string, amount: bigint) =>
+  const pay = (ruleRef: string, amount: bigint, to = payee) =>
     invoke({
       network,
       config,
       source: owner,
       contract: token,
       fn: "transfer",
-      args: [addr(account), addr(payee), i128(amount)],
+      args: [addr(account), addr(to), i128(amount)],
       signer: { account, key: agent, verifier, ruleIds: [Number(ruleRef)] },
     });
   const balance = async (who: string) => {
@@ -154,11 +154,48 @@ describe("owner flow on testnet", () => {
     expect((err as Error).message).toContain(`already on the chain as rule ${ruleRef}`);
   });
 
-  it("lets the agent pay within the mandate", async () => {
+  /** The pre-check's answer for a payment, from the mandate as the adapter reads it now. */
+  const check = async (amount: bigint, to = payee) => {
+    const a = adapter();
+    const onChain = await a.readMandate(account, ruleRef);
+    const { position } = await a.currentPosition();
+    return preCheck({
+      mandate: onChain,
+      payment: { network, asset: token, to, amount },
+      position: position + 1,
+      localHash: mandateHash(mandate as never),
+    });
+  };
+
+  it("refuses what the pre-check refuses, for the same reason", async () => {
+    for (const [amount, to, reason] of [
+      [11n * UNIT, payee, "amountAboveCap"],
+      // Not on the list, but able to hold the token (its issuer). An address with no trustline
+      // fails in the token during simulation, before the account checks the payment.
+      [1n * UNIT, owner.publicKey(), "payeeNotAllowed"],
+    ] as const) {
+      const answer = await check(amount, to);
+      expect(answer.ok ? "ok" : answer.reason).toBe(reason);
+      const refused = await pay(ruleRef, amount, to);
+      expect(refused.ok).toBe(false);
+      if (!refused.ok) expect(adapter().refusalReason(refused.errors)).toBe(reason);
+    }
+  });
+
+  it("lets the agent pay within the mandate, as the pre-check says", async () => {
+    const before = await check(3n * UNIT);
+    expect(before).toMatchObject({
+      ok: true,
+      remaining: { perPayment: 10n * UNIT, period: 25n * UNIT, periodResetsAtLedger: null },
+    });
     const paid = await pay(ruleRef, 3n * UNIT);
     expect(paid.ok).toBe(true);
     lastWrite = paid.ok ? paid.ledger : lastWrite;
     expect(await balance(payee)).toBe(3n * UNIT);
+
+    const after = await check(3n * UNIT);
+    expect(after.remaining.period).toBe(22n * UNIT);
+    expect(after.remaining.periodResetsAtLedger).toBe((paid.ok ? paid.ledger : 0) + 720);
   });
 
   it("refuses to revoke the Default rule", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toBaseUnits } from "./amount.js";
+import { fromBaseUnits, toBaseUnits } from "./amount.js";
 
 describe("toBaseUnits", () => {
   it.each([
@@ -22,5 +22,23 @@ describe("toBaseUnits", () => {
 
   it.each(["-1", "1e3", "01", "1.", ".5", "", " 1"])("refuses %j", (amount) => {
     expect(() => toBaseUnits(amount, 7)).toThrow("invalid amount");
+  });
+});
+
+describe("fromBaseUnits", () => {
+  it.each([
+    [205000000n, 7, "20.5"],
+    [1n, 7, "0.0000001"],
+    [0n, 7, "0"],
+    [-15n, 1, "-1.5"],
+    [42n, 0, "42"],
+  ])("%s with %i decimals is %s", (units, decimals, amount) => {
+    expect(fromBaseUnits(units, decimals)).toBe(amount);
+  });
+
+  it("round-trips with toBaseUnits", () => {
+    for (const amount of ["0.1", "100", "17014118346046923173168730371588.4105727"]) {
+      expect(fromBaseUnits(toBaseUnits(amount, 7), 7)).toBe(amount);
+    }
   });
 });

@@ -338,15 +338,7 @@ fn a_revoked_mandate_is_refused_and_its_config_removed() {
     let w = World::new();
     assert!(w.pay(&w.payee, 1));
 
-    let args: soroban_sdk::Vec<Val> = vec![&w.env, w.rule_id.into_val(&w.env)];
-    w.sign_as(
-        &w.owner,
-        OWNER_RULE,
-        &w.account,
-        "remove_context_rule",
-        &args,
-    );
-    w.account().remove_context_rule(&w.rule_id);
+    w.revoke();
 
     assert_eq!(w.policy().get_config(&w.account, &w.rule_id), None);
     assert!(!w.pay(&w.payee, 1));

@@ -1,7 +1,7 @@
 /** Mandate format version. */
 export const MANDATE_VERSION = "ambit-mandate/0";
 
-export { toBaseUnits } from "./amount.js";
+export { fromBaseUnits, toBaseUnits } from "./amount.js";
 export { canonicalize } from "./canonical.js";
 export { CHAIN_ID_PATTERN, type ChainProfile, profileFor } from "./chains/profile.js";
 export { stellarProfile } from "./chains/stellar.js";

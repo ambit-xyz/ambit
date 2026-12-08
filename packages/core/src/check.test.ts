@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { type CheckResult, explainCheck, type PaymentRequest, preCheck } from "./check.js";
+import type { OnChainMandate } from "./types.js";
+
+// Which payment passes is pinned by the parity table (tests/fixtures/checks.json), run here by
+// @ambit/stellar and against the real contracts in Rust. These tests cover the sentences.
+
+const UNIT = 10_000_000n;
+const mandate: OnChainMandate = {
+  chain: "stellar:testnet",
+  account: "C-ACCOUNT",
+  ruleRef: "4",
+  name: "ambit:12345678",
+  mandateHash: "aa".repeat(32),
+  agents: ["G-AGENT"],
+  payees: ["G-PAYEE"],
+  asset: { symbol: "USDC", contract: "C-USDC" },
+  decimals: 7,
+  maxPerPayment: 20n * UNIT,
+  period: {
+    limit: 100n * UNIT,
+    spent: 87n * UNIT + 5_000_000n,
+    length: 17280,
+    lengthUnit: "ledger",
+    payments: 6,
+    maxPayments: 815,
+    resetsAt: 2_000,
+  },
+  validUntil: { position: 5_000, unit: "ledger", approxTime: null },
+  installState: "complete",
+};
+const pay = (over: Partial<PaymentRequest> = {}): PaymentRequest => ({
+  network: "stellar:testnet",
+  asset: "C-USDC",
+  to: "G-PAYEE",
+  amount: 5n * UNIT,
+  ...over,
+});
+const explain = (over: Partial<PaymentRequest> = {}, m: OnChainMandate | null = mandate) => {
+  const payment = pay(over);
+  return explainCheck(preCheck({ mandate: m, payment, position: 1_000 }), m, payment);
+};
+
+describe("explainCheck", () => {
+  it("says what is left after an allowed payment", () => {
+    expect(explain()).toBe("Allowed: 5 USDC to G-PAYEE. 7.5 USDC left in this period after it.");
+  });
+
+  it("names the cap and when more frees up", () => {
+    expect(explain({ amount: 21n * UNIT })).toBe(
+      "Over the cap per payment: at most 20 USDC per payment.",
+    );
+    expect(explain({ amount: 13n * UNIT })).toBe(
+      "Over the cap per period: 12.5 USDC left in this period. More frees up at ledger 2000.",
+    );
+  });
+
+  it.each([
+    [{ to: "G-OTHER" }, "G-OTHER is not an allowed payee of this mandate."],
+    [{ amount: 0n }, "The amount must be more than 0."],
+    [
+      { network: "stellar:pubnet" },
+      "The payment is on stellar:pubnet, the mandate on stellar:testnet.",
+    ],
+    [{ asset: "C-EURC" }, "The payment is in C-EURC, the mandate only allows USDC (C-USDC)."],
+  ])("explains %o", (over, sentence) => {
+    expect(explain(over)).toBe(sentence);
+  });
+
+  it("explains a mandate that cannot pay at all", () => {
+    expect(explain({}, null)).toBe(
+      "No mandate rule: it was revoked, or never installed on this account.",
+    );
+    const ended = { ...mandate, validUntil: { position: 999, unit: "ledger", approxTime: null } };
+    expect(explain({}, ended)).toBe("The mandate has ended.");
+    const incomplete = { ...mandate, period: null, installState: "incomplete" as const };
+    expect(explain({}, incomplete)).toContain("missing its period cap");
+  });
+
+  it("explains a full payment history and an out-of-date file", () => {
+    const period = { ...(mandate.period as NonNullable<OnChainMandate["period"]>), payments: 815 };
+    const full = { ...mandate, period };
+    expect(explain({ amount: 1n }, full)).toBe(
+      "This period already holds 815 payments, the most the chain keeps. More frees up at ledger 2000.",
+    );
+    const payment = pay();
+    const stale: CheckResult = preCheck({
+      mandate,
+      payment,
+      position: 1_000,
+      localHash: "bb".repeat(32),
+    });
+    expect(explainCheck(stale, mandate, payment)).toContain("the file is out of date");
+  });
+});

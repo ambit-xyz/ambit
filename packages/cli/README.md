@@ -13,14 +13,15 @@ pnpm ambit mandate export mandates/research-agent-dec.json --ap2
 
 ## Commands
 
-| Command                                                         | What it does                                                                                                                          |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `mandate create <file> [--out <path>]`                          | Validates and compiles the mandate, shows it in words, asks, installs it signed by the owner, then copies the file to `--out`         |
-| `mandate show <file>`                                           | Finds the rule that holds the file's hash and shows it as the chain enforces it: caps, amount spent in the window, end, install state |
-| `mandate show --network <id> --account <address> --rule <id>`   | Shows one rule without the file. With a file as well, compares their hashes                                                           |
-| `mandate revoke <file>`                                         | Finds the rule by the file's hash and removes it, signed by the owner                                                                 |
-| `mandate revoke --network <id> --account <address> --rule <id>` | Removes a rule without the file, so a lost file never blocks the emergency stop                                                       |
-| `mandate export <file> --ap2 [--out <path>]`                    | Writes the mandate in the shape of an AP2 Intent Mandate. A field mapping, not a signed AP2 credential. No chain access               |
+| Command                                                              | What it does                                                                                                                          |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `mandate create <file> [--out <path>]`                               | Validates and compiles the mandate, shows it in words, asks, installs it signed by the owner, then copies the file to `--out`         |
+| `mandate show <file>`                                                | Finds the rule that holds the file's hash and shows it as the chain enforces it: caps, amount spent in the window, end, install state |
+| `mandate show --network <id> --account <address> --rule <id>`        | Shows one rule without the file. With a file as well, compares their hashes                                                           |
+| `mandate revoke <file>`                                              | Finds the rule by the file's hash and removes it, signed by the owner                                                                 |
+| `mandate revoke --network <id> --account <address> --rule <id>`      | Removes a rule without the file, so a lost file never blocks the emergency stop                                                       |
+| `check [file] --to <address> --amount <amount> [--asset <contract>]` | Says whether the agent's payment would pass, why not, and what is left. Signs and sends nothing. Exits 1 if it would be refused       |
+| `mandate export <file> --ap2 [--out <path>]`                         | Writes the mandate in the shape of an AP2 Intent Mandate. A field mapping, not a signed AP2 credential. No chain access               |
 
 Every command takes `--network <id>` (a CAIP-2 ID, by default the mandate's own `network`),
 `--config <path>` (by default the repo's `config/networks.json`) and `--rpc-url <url>`.
@@ -60,5 +61,6 @@ new chain adds one entry to that list and, if it has a key store, one identity r
 ## Tests
 
 `test/cli.test.ts` runs every command against a fake chain module that uses the real Stellar
-compiler and records the writes. The install, retry and rollback logic is tested in
+compiler and records the writes. `check` answers with the core pre-check for the ledger after the
+last closed one, so a mandate ending on that ledger already reads as ended. The install, retry and rollback logic is tested in
 `@ambit/stellar`, on testnet as well.

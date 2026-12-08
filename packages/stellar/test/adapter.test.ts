@@ -51,7 +51,16 @@ describe("readMandate", () => {
       asset: { symbol: "AMBT", contract: capture.token },
       decimals: 7,
       maxPerPayment: 10n * UNIT,
-      period: { limit: 25n * UNIT, spent: 3n * UNIT, length: 720, lengthUnit: "ledger" },
+      period: {
+        limit: 25n * UNIT,
+        spent: 3n * UNIT,
+        length: 720,
+        lengthUnit: "ledger",
+        payments: 1,
+        maxPayments: 815,
+        // The payment at ledger 5914026 leaves the window 720 ledgers later.
+        resetsAt: 5914026 + 720,
+      },
       validUntil: {
         position: 5931303,
         unit: "ledger",
@@ -67,7 +76,7 @@ describe("readMandate", () => {
     // 720 ledgers after the payment at 5914026, the spending limit's cached total still holds it.
     const later = replayServer({ ledger: 5914026 + 720 }).server;
     const m = await adapterWith(captureConfig(), later).readMandate(account, "1");
-    expect(m?.period?.spent).toBe(0n);
+    expect(m?.period).toMatchObject({ spent: 0n, payments: 0, resetsAt: null });
   });
 
   it("reports a rule without the spending limit as incomplete", async () => {
@@ -141,6 +150,7 @@ describe("refusalReason", () => {
     [account, 3016, "notSigner"],
     [LIMIT, 3221, "periodCapReached"],
     [LIMIT, 3223, "noSigner"],
+    [LIMIT, 3224, "periodHistoryFull"],
     [POLICY, 9002, "wrongContract"],
     [POLICY, 9003, "functionNotAllowed"],
     [POLICY, 9004, "badArgs"],
@@ -167,7 +177,7 @@ describe("refusalReason", () => {
         { source: LIMIT, code: 3221 },
       ]),
     ).toBe("payeeNotAllowed");
-    expect(reason([{ source: LIMIT, code: 3224 }])).toBe("unknown");
+    expect(reason([{ source: LIMIT, code: 3227 }])).toBe("unknown");
     expect(reason([])).toBe("unknown");
   });
 });

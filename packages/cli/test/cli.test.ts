@@ -42,7 +42,15 @@ const onChain = (over: Partial<OnChainMandate> = {}): OnChainMandate => ({
   asset: basic.asset,
   decimals: 7,
   maxPerPayment: 20n * UNIT,
-  period: { limit: 100n * UNIT, spent: 3n * UNIT, length: 17280, lengthUnit: "ledger" },
+  period: {
+    limit: 100n * UNIT,
+    spent: 3n * UNIT,
+    length: 17280,
+    lengthUnit: "ledger",
+    payments: 1,
+    maxPayments: 815,
+    resetsAt: AT.position + 500,
+  },
   validUntil: { position: AT.position + 1000, unit: "ledger", approxTime: "2026-11-20T01:23:20Z" },
   installState: "complete",
   ...over,
@@ -457,5 +465,71 @@ describe("mandate export --ap2", () => {
     const r = await cli(["mandate", "export", mandateFile]);
     expect(r.code).not.toBe(0);
     expect(r.err).toContain("--ap2");
+  });
+});
+
+describe("check", () => {
+  const check = (...extra: string[]) => [
+    "check",
+    mandateFile,
+    "--to",
+    basic.payees[0] as string,
+    ...extra,
+  ];
+
+  it("allows a payment inside the mandate and says what is left", async () => {
+    const r = await cli(check("--amount", "5"), fakeChain([onChain()]));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(`Rule          1 on ${basic.account} (stellar:testnet)`);
+    expect(r.out).toContain("Result        allowed");
+    expect(r.out).toContain("Allowed: 5 USDC");
+    expect(r.out).toContain(
+      `Remaining     at most 20 USDC per payment, 97 USDC left in this period, more frees up at ledger ${AT.position + 500}`,
+    );
+    expect(r.writes).toEqual([]);
+  });
+
+  it("refuses with the reason and exits 1", async () => {
+    const r = await cli(check("--amount", "20.0000001"), fakeChain([onChain()]));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("refused: amountAboveCap");
+    expect(r.out).toContain("at most 20 USDC per payment.");
+    expect(r.err).toBe("");
+  });
+
+  it("answers ruleNotFound when no rule holds the mandate", async () => {
+    const r = await cli(check("--amount", "1"), fakeChain([]));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("Rule          none");
+    expect(r.out).toContain("refused: ruleNotFound");
+    expect(r.out).toContain("Remaining     at most nothing per payment");
+  });
+
+  it("checks the ledger after the last closed one", async () => {
+    const ending = onChain({
+      validUntil: { position: AT.position, unit: "ledger", approxTime: null },
+    });
+    const r = await cli(check("--amount", "1"), fakeChain([ending]));
+    expect(r.out).toContain("refused: expired");
+  });
+
+  it("refuses an incomplete mandate, an out-of-date file and another asset", async () => {
+    const incomplete = onChain({ period: null, installState: "incomplete" });
+    expect((await cli(check("--amount", "1"), fakeChain([incomplete]))).out).toContain(
+      "refused: incomplete",
+    );
+    const other = onChain({ mandateHash: "ab".repeat(32) });
+    expect((await cli(check("--amount", "1", "--rule", "1"), fakeChain([other]))).out).toContain(
+      "refused: hashMismatch",
+    );
+    expect(
+      (await cli(check("--amount", "1", "--asset", "C-OTHER"), fakeChain([onChain()]))).out,
+    ).toContain("refused: assetMismatch");
+  });
+
+  it("refuses an amount the asset cannot hold", async () => {
+    const r = await cli(check("--amount", "0.00000001"), fakeChain([onChain()]));
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("not an amount of USDC (at most 7 decimals)");
   });
 });
