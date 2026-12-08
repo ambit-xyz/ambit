@@ -5,7 +5,6 @@ import {
   chainModuleFor,
   networkAssets,
   networkEntry,
-  type OnChainMandate,
   UnsupportedAsset,
 } from "@ambit/core";
 import { type Mandate, MESSAGES, mandateHash, validateMandate } from "@ambit/mandate";
@@ -150,10 +149,11 @@ export const createMandate = async (
 };
 
 /**
- * The rule a command acts on: the one holding the file's hash, or the one `--rule` names. With
- * `unreadable`, a rule on an asset the config does not list is returned without its details.
+ * The rule the file's hash, or `--rule`, points at, with `mandate` null if there is no such
+ * mandate. With `unreadable`, a rule on an asset the config does not list counts as found, without
+ * its details.
  */
-const locate = async (
+export const lookup = async (
   file: string | undefined,
   opts: NetworkOptions & RuleOptions,
   deps: Deps,
@@ -168,31 +168,41 @@ const locate = async (
   const account = opts.account ?? local?.account;
   if (typeof account !== "string") throw new CliError("the mandate names no account");
   const at = await chain.adapter.currentPosition();
+  const found = { chain, at, account, localHash, unreadable: false };
 
   if (opts.rule !== undefined) {
-    let mandate: OnChainMandate | null;
     try {
-      mandate = await chain.adapter.readMandate(account, opts.rule);
+      const mandate = await chain.adapter.readMandate(account, opts.rule);
+      return { ...found, ruleRef: opts.rule, mandate };
     } catch (e) {
       if (unreadable && e instanceof UnsupportedAsset) {
-        return { chain, at, account, ruleRef: opts.rule, mandate: null, localHash };
+        return { ...found, ruleRef: opts.rule, mandate: null, unreadable: true };
       }
       throw e;
     }
-    if (!mandate) {
-      throw new CliError(`rule ${opts.rule} on ${account} does not exist or is not a mandate`);
-    }
-    return { chain, at, account, ruleRef: opts.rule, mandate, localHash };
   }
-  const mandate = (await chain.adapter.listMandates(account)).find(
-    (m) => m.mandateHash === localHash,
-  );
-  if (!mandate) {
-    throw new CliError(`no rule on ${account} holds this mandate (hash ${localHash})`, [
-      "It was not installed on this account, or it was revoked.",
-    ]);
+  const mandate =
+    (await chain.adapter.listMandates(account)).find((m) => m.mandateHash === localHash) ?? null;
+  return { ...found, ruleRef: mandate?.ruleRef ?? null, mandate };
+};
+
+/** `lookup`, for commands that need the rule to exist. */
+const locate = async (
+  file: string | undefined,
+  opts: NetworkOptions & RuleOptions,
+  deps: Deps,
+  unreadable = false,
+) => {
+  const found = await lookup(file, opts, deps, unreadable);
+  if (found.mandate || found.unreadable) {
+    return { ...found, ruleRef: found.ruleRef as string };
   }
-  return { chain, at, account, ruleRef: mandate.ruleRef, mandate, localHash };
+  if (opts.rule !== undefined) {
+    throw new CliError(`rule ${opts.rule} on ${found.account} does not exist or is not a mandate`);
+  }
+  throw new CliError(`no rule on ${found.account} holds this mandate (hash ${found.localHash})`, [
+    "It was not installed on this account, or it was revoked.",
+  ]);
 };
 
 export const showMandate = async (

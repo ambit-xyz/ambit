@@ -15,3 +15,12 @@ export const toBaseUnits = (amount: string, decimals: number): bigint => {
   const [whole = "0", fraction = ""] = amount.split(".");
   return BigInt(whole) * 10n ** BigInt(decimals) + BigInt(fraction.padEnd(decimals, "0") || "0");
 };
+
+/** The reverse of `toBaseUnits`, without trailing zeros: 205000000n with 7 decimals is "20.5". */
+export const fromBaseUnits = (units: bigint, decimals: number): string => {
+  const sign = units < 0n ? "-" : "";
+  const abs = units < 0n ? -units : units;
+  const base = 10n ** BigInt(decimals);
+  const fraction = (abs % base).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return `${sign}${abs / base}${fraction ? `.${fraction}` : ""}`;
+};

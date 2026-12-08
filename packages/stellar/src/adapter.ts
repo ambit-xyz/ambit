@@ -23,6 +23,7 @@ import {
 import { ChainReadError, createRpc, type Ledger, type Rpc } from "./low-level/rpc.js";
 import { addr, sym, u32 } from "./low-level/scval.js";
 import type { StellarNetworkConfig } from "./network.js";
+import { MAX_HISTORY_ENTRIES, periodWindow } from "./window.js";
 
 export type StellarAdapterOptions = {
   /** A `stellar:` CAIP-2 ID. */
@@ -60,6 +61,7 @@ const REFUSALS: Record<
     // NotAllowed is also raised for a call that is not `transfer`, but on a mandate rule
     // ambit-policy runs first and refuses those (9003), so here it means no signer.
     3223: "noSigner",
+    3224: "periodHistoryFull",
   },
 };
 
@@ -198,13 +200,6 @@ export const stellarAdapter = (
     ]);
     if (!ambit) throw new ChainReadError(`rule ${ruleRef} lists ambit-policy but has no config`);
 
-    // The spending limit drops expired entries only when a payment runs, so its cached total can
-    // still count them. The window is computed from the history instead.
-    const cutoff = limit ? Math.max(0, latest.sequence - limit.periodLedgers) : 0;
-    const spent = (limit?.history ?? [])
-      .filter((entry) => entry.ledger > cutoff)
-      .reduce((sum, entry) => sum + entry.amount, 0n);
-
     return {
       chain: network,
       account,
@@ -219,7 +214,13 @@ export const stellarAdapter = (
       decimals: asset.decimals,
       maxPerPayment: ambit.maxPerPayment,
       period: limit
-        ? { limit: limit.spendingLimit, spent, length: limit.periodLedgers, lengthUnit: "ledger" }
+        ? {
+            limit: limit.spendingLimit,
+            ...periodWindow(limit.history, latest.sequence, limit.periodLedgers),
+            length: limit.periodLedgers,
+            lengthUnit: "ledger",
+            maxPayments: MAX_HISTORY_ENTRIES,
+          }
         : null,
       validUntil:
         rule.validUntil === null

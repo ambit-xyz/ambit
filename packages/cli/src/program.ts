@@ -1,4 +1,5 @@
 import { Command, CommanderError, Option } from "commander";
+import { checkPayment, RefusedPayment } from "./check.js";
 import { CliError, type Deps } from "./io.js";
 import { createMandate, exportMandate, revokeMandate, showMandate } from "./mandate.js";
 
@@ -77,12 +78,28 @@ export const run = async (argv: string[], deps: Deps): Promise<number> => {
       .option("--out <path>", "file to write (default: print it)"),
   ).action((file: string, opts) => exportMandate(file, opts, deps));
 
+  rule(
+    network(
+      program
+        .command("check")
+        .description(
+          "say whether a payment by the agent would pass the mandate, and what is left. Sends nothing",
+        )
+        .argument("[file]", "mandate JSON"),
+    ),
+  )
+    .requiredOption("--to <address>", "payee")
+    .requiredOption("--amount <amount>", "amount in the mandate's asset, such as 12.5")
+    .option("--asset <contract>", "the asset contract asked for (default: the mandate's)")
+    .action((file: string | undefined, opts) => checkPayment(file, opts, deps));
+
   try {
     await program.parseAsync(argv, { from: "user" });
     return 0;
   } catch (e) {
     // Commander has printed its own message.
     if (e instanceof CommanderError) return e.exitCode;
+    if (e instanceof RefusedPayment) return 1;
     deps.err(`error: ${(e as Error).message}`);
     for (const line of e instanceof CliError ? e.details : []) deps.err(`  ${line}`);
     return 1;

@@ -15,6 +15,7 @@ interface; the CLI, SDK and dashboard only talk to it through these types.
 | `OwnerSigner`                                     | Signs for the owner, asynchronously; the key stays with the caller                                       |
 | `OnChainMandate`, `InstallState`                  | A mandate as the chain enforces it, in plain types                                                       |
 | `RefusalReason`                                   | Why the chain refused a payment                                                                          |
+| `preCheck`, `explainCheck`, `Remaining`           | Would the chain accept a payment, why not, and what is left; one plain sentence for it                   |
 | `UnsupportedAccount`, `UnsupportedAsset`          | Errors an adapter throws for account code or an asset it cannot read                                     |
 | `InstallResult`, `MandateInstallError`            | What an install left on the chain; the error when it could not install the whole mandate                 |
 
@@ -27,3 +28,24 @@ import { networkAssets, networkEntry } from "@ambit/core";
 const entry = networkEntry(JSON.parse(text), "stellar:testnet");
 const assets = networkAssets(entry); // [{ symbol: "USDC", contract: "C…", decimals: 7 }]
 ```
+
+## Pre-check
+
+`preCheck({ mandate, payment, position, localHash? })` answers, without reading anything, whether
+the chain would accept a payment by the agent. The caller reads the mandate with the adapter and
+passes the position the payment will run at, the one after the last closed ledger. The checks run
+in the chain's order and the first failure wins:
+
+1. `ruleNotFound` (no mandate), `networkMismatch`, `assetMismatch`
+2. `expired` (the end position itself is still valid), `incomplete` (no period cap)
+3. `hashMismatch` (the agent's mandate file is not the one on the chain)
+4. `payeeNotAllowed`, `amountNotPositive`, `amountAboveCap`
+5. `periodCapReached`, `periodHistoryFull` (the chain keeps a limited number of payments per window)
+
+Every answer carries `remaining`: `{ perPayment, period, periodResetsAtLedger }` in base units, all
+zero when the mandate allows nothing (missing, ended, incomplete). It is stricter than the chain in
+two places, `incomplete` and `hashMismatch`. It explains refusals and saves fees; it is never the
+security boundary.
+
+`tests/fixtures/checks.json` pins which payment passes: `@ambit/stellar` runs every row through
+`preCheck`, and the Rust tests run the same rows against the real account and policies.

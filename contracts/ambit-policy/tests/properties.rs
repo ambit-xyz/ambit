@@ -77,6 +77,7 @@ proptest! {
             payees: payees.clone(),
             max_per_payment: cap,
             period_cap: 1_000_000 * USDC,
+            period: PERIOD,
             valid_until: Some(w.env.ledger().sequence() + DAY),
         });
         // `pick` past the list is someone not allowed.

@@ -60,6 +60,10 @@ await adapter.revokeMandate("C…", ruleRef, owner); // { txHashes }
   reads as `installState: "incomplete"` with `period: null`.
 - `period.spent` is summed from the spending history inside the window, not taken from the
   policy's cached total, which keeps amounts that have left the window until the next payment.
+  `period.payments` counts the payments in the window, `maxPayments` is 815, the most the spending
+  limit keeps (`3224`, `periodHistoryFull`, beyond), and `resetsAt` is the ledger at which the
+  oldest one leaves the window. The window is `periodWindow` in `window.ts`: a payment at ledger L
+  sees the entries with `ledger > L - period`.
 - Writes are signed by the owner on the Default rule, and the owner's account is the source that
   pays the fees.
 - `installMandate` sends the two calls below. It refuses up front if a rule with the mandate's
@@ -137,6 +141,9 @@ In `test/`. Not part of `pnpm test`, which stays offline. Every run uses fresh k
 - `owner.testnet.test.ts`: the owner's flow through the adapter: installs a mandate signed and
   paid by the owner, refuses it a second time, lets the agent pay, refuses to remove the Default
   rule, revokes the mandate and sees the agent refused (`ruleNotFound`) with no funds moved.
+- `owner.testnet.test.ts` also compares the pre-check with real payments: an amount above the
+  cap and an unlisted payee are refused for the reason it gave, an allowed payment goes through,
+  and `remaining` drops by its amount.
 - `adapter.testnet.test.ts`: installs a mandate on a new account, lists it with its values, then
   reads it as incomplete after `remove_policy` and as gone after `remove_context_rule`.
 - `policy.testnet.test.ts`: checks the `ambit-policy` deployment in `config/networks.json`. It
@@ -144,6 +151,18 @@ In `test/`. Not part of `pnpm test`, which stays offline. Every run uses fresh k
   payments: one inside the mandate goes through, a wrong payee, an amount above the cap and an
   `approve` are refused with the Ambit error code. The asset is a token the test issues, so no
   USDC is needed.
+
+## Pre-check parity
+
+`test/parity.test.ts` runs every row of `tests/fixtures/checks.json` through the core pre-check,
+with the window computed by `periodWindow`, and maps each row's chain code back to a reason with
+`refusalReason`. `contracts/ambit-policy/tests/parity.rs` runs the same rows against the stock
+account, `ambit-policy` and the stock spending limit. A row is a mandate, the payments made before,
+and one payment; it gives the pre-check's answer and `remaining`, and the code the chain ends with.
+
+A payment to an address with no trustline for the asset fails in the token during simulation,
+before the account checks it, so the chain then reports a token error rather than `9006`. The
+pre-check refuses such a payee first.
 
 A refused payment fails simulation with `Error(Auth, InvalidAction)`. The policy's code
 (for example `9006`) is in the simulation's diagnostic events, read by `contractErrorCodes`.
