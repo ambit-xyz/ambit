@@ -28,8 +28,10 @@ export class UnsupportedAsset extends Error {
 }
 
 /**
- * An install did not complete. `ruleRef` names a rule the install created, if any. `rolledBack`
- * says whether that rule was removed again: if not, the chain holds a partial mandate.
+ * An install did not complete. `ruleRef` names a rule the install created, if known. `rolledBack`
+ * true: nothing of the mandate is left on the chain. False: the chain holds, or may hold, a rule
+ * without its period cap (with `ruleRef` null when the chain could not be read to tell), which
+ * the owner should look for and revoke.
  */
 export class MandateInstallError extends Error {
   constructor(

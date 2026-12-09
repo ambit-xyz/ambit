@@ -170,12 +170,10 @@ describe("Stellar adapter on testnet", () => {
         maxPerPayment: CAP,
         period: {
           limit: PERIOD_CAP,
-          spent: 3n * UNIT,
           length: PERIOD,
           lengthUnit: "ledger",
-          payments: 1,
+          history: [{ amount: 3n * UNIT, position: expect.any(Number) }],
           maxPayments: 815,
-          resetsAt: expect.any(Number),
         },
         validUntil: { position: validUntil, unit: "ledger", approxTime: expect.any(String) },
         installState: "complete",

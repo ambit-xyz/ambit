@@ -40,7 +40,15 @@ export interface ChainAdapter {
     ruleRef: string,
     owner: OwnerSigner,
   ): Promise<{ txHashes: string[] }>;
+  /**
+   * The rule that holds the mandate with this hash, or null. Reads only what identifies a mandate,
+   * not its amounts, so it works on a rule whose asset the network config does not list: such a
+   * rule can then still be revoked by its file.
+   */
+  findMandate(account: string, mandateHash: string): Promise<string | null>;
+  /** Throws `UnsupportedAsset` for a mandate on an asset the network config does not list. */
   readMandate(account: string, ruleRef: string): Promise<OnChainMandate | null>;
+  /** Throws `UnsupportedAsset` if any mandate on the account is on an unlisted asset. */
   listMandates(account: string): Promise<OnChainMandate[]>;
   /** Maps the errors of a refused payment to a reason. */
   refusalReason(errors: ContractError[]): RefusalReason;

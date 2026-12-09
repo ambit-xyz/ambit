@@ -5,6 +5,7 @@ import {
   chainModuleFor,
   networkAssets,
   networkEntry,
+  type OnChainMandate,
   UnsupportedAsset,
 } from "@ambit/core";
 import { type Mandate, MESSAGES, mandateHash, validateMandate } from "@ambit/mandate";
@@ -74,6 +75,24 @@ const confirm = async (question: string, yes: boolean | undefined, deps: Deps) =
 const listHashes = (label: string, hashes: string[]) =>
   hashes.length ? `${label}: ${hashes.join(", ")}` : `${label}: none`;
 
+/**
+ * A rule on an asset the network config does not list. Its amounts cannot be read, but it is
+ * still on the chain, and revoke does not need them. `why` says what the command could not do,
+ * `revoke` how to name the rule to `ambit mandate revoke`.
+ */
+const unlistedAsset = (e: UnsupportedAsset, network: ChainId, why: string, revoke: string) =>
+  new CliError(
+    `rule ${e.ruleRef} on ${e.account} is on ${e.contract}, an asset the ${network} config does not list: ${why}`,
+    [
+      "The rule is still on the chain, and its agent may still be able to pay with it.",
+      `To remove it: ambit mandate revoke ${revoke} (with --owner or --owner-file)`,
+      `To read it, add the asset to the assets of ${network} in the network config.`,
+    ],
+  );
+
+const ruleArgs = (network: ChainId, account: string, ruleRef: string) =>
+  `--network ${network} --account ${account} --rule ${ruleRef}`;
+
 export const createMandate = async (
   file: string,
   opts: NetworkOptions & Signing & { out?: string },
@@ -99,10 +118,21 @@ export const createMandate = async (
     throw new CliError(`${out} already exists with other content: choose another --out`);
   }
 
-  const onChain = await chain.adapter.listMandates(m.account);
-  const same = onChain.find((x) => x.mandateHash === hash);
-  if (same) {
-    throw new CliError(`this mandate is already installed as rule ${same.ruleRef} on ${m.account}`);
+  const same = await chain.adapter.findMandate(m.account, hash);
+  if (same !== null) {
+    throw new CliError(`this mandate is already installed as rule ${same} on ${m.account}`);
+  }
+  let onChain: OnChainMandate[];
+  try {
+    onChain = await chain.adapter.listMandates(m.account);
+  } catch (e) {
+    if (!(e instanceof UnsupportedAsset)) throw e;
+    throw unlistedAsset(
+      e,
+      chain.network,
+      "it cannot be checked for another mandate of this agent, so nothing was signed",
+      ruleArgs(chain.network, e.account, e.ruleRef),
+    );
   }
   // An incomplete mandate counts: it still lets the agent pay.
   const clash = onChain.find(
@@ -150,8 +180,8 @@ export const createMandate = async (
 
 /**
  * The rule the file's hash, or `--rule`, points at, with `mandate` null if there is no such
- * mandate. With `unreadable`, a rule on an asset the config does not list counts as found, without
- * its details.
+ * mandate. A rule on an asset the config does not list is an error that says what still works.
+ * With `unreadable` it counts as found instead, without its details, and `unreadable` holds why.
  */
 export const lookup = async (
   file: string | undefined,
@@ -168,22 +198,28 @@ export const lookup = async (
   const account = opts.account ?? local?.account;
   if (typeof account !== "string") throw new CliError("the mandate names no account");
   const at = await chain.adapter.currentPosition();
-  const found = { chain, at, account, localHash, unreadable: false };
+  const found = { chain, at, account, localHash, unreadable: null as UnsupportedAsset | null };
 
-  if (opts.rule !== undefined) {
-    try {
-      const mandate = await chain.adapter.readMandate(account, opts.rule);
-      return { ...found, ruleRef: opts.rule, mandate };
-    } catch (e) {
-      if (unreadable && e instanceof UnsupportedAsset) {
-        return { ...found, ruleRef: opts.rule, mandate: null, unreadable: true };
-      }
-      throw e;
-    }
+  // The file's rule is found by its hash alone, which needs no asset: a rule on an asset the
+  // config no longer lists can then still be named, and revoked, by its file.
+  const ruleRef =
+    opts.rule ??
+    (localHash === undefined ? null : await chain.adapter.findMandate(account, localHash));
+  if (ruleRef === null) return { ...found, ruleRef: null, mandate: null };
+  try {
+    const mandate = await chain.adapter.readMandate(account, ruleRef);
+    // A rule found by hash that is gone by now is no rule; one named by --rule is reported as such.
+    return { ...found, ruleRef: mandate || opts.rule ? ruleRef : null, mandate };
+  } catch (e) {
+    if (!(e instanceof UnsupportedAsset)) throw e;
+    if (unreadable) return { ...found, ruleRef, mandate: null, unreadable: e };
+    throw unlistedAsset(
+      e,
+      chain.network,
+      "its amounts cannot be read",
+      file ?? ruleArgs(chain.network, account, ruleRef),
+    );
   }
-  const mandate =
-    (await chain.adapter.listMandates(account)).find((m) => m.mandateHash === localHash) ?? null;
-  return { ...found, ruleRef: mandate?.ruleRef ?? null, mandate };
 };
 
 /** `lookup`, for commands that need the rule to exist. */
@@ -221,7 +257,12 @@ export const revokeMandate = async (
 ) => {
   // Revoke is the emergency stop, so a rule whose details cannot be read can still be removed. The
   // adapter checks on its own that the rule is a mandate.
-  const { chain, at, account, ruleRef, mandate, localHash } = await locate(file, opts, deps, true);
+  const { chain, at, account, ruleRef, mandate, localHash, unreadable } = await locate(
+    file,
+    opts,
+    deps,
+    true,
+  );
   if (mandate && localHash !== undefined && mandate.mandateHash !== localHash) {
     throw new CliError(
       `rule ${ruleRef} holds another mandate (hash ${mandate.mandateHash}), not the one in ${file}: refusing to revoke it`,
@@ -231,7 +272,7 @@ export const revokeMandate = async (
   deps.out(
     mandate
       ? describeOnChain(mandate, at, localHash)
-      : `  Rule ${ruleRef} on ${account} is on an asset the network config does not list, so its details cannot be shown.`,
+      : `  Rule ${ruleRef} on ${account} is on ${unreadable?.contract}, an asset the network config does not list, so its details cannot be shown.`,
   );
   deps.out("");
   deps.out(

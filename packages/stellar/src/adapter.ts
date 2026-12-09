@@ -23,7 +23,7 @@ import {
 import { ChainReadError, createRpc, type Ledger, type Rpc } from "./low-level/rpc.js";
 import { addr, sym, u32 } from "./low-level/scval.js";
 import type { StellarNetworkConfig } from "./network.js";
-import { MAX_HISTORY_ENTRIES, periodWindow } from "./window.js";
+import { toPeriod } from "./window.js";
 
 export type StellarAdapterOptions = {
   /** A `stellar:` CAIP-2 ID. */
@@ -174,6 +174,11 @@ export const stellarAdapter = (
     return getContextRule(rpc, account, Number(ruleRef), { minLedger: latest.sequence });
   };
 
+  /** A rule with ambit-policy on one contract: an Ambit mandate. */
+  const isMandateRule = (rule: ContextRule) =>
+    rule.policies.includes(field(config.policies.ambitPolicy, "policies.ambitPolicy")) &&
+    rule.contextType.kind === "CallContract";
+
   /** The mandate a rule holds, or null if the rule is not an Ambit mandate. */
   const toMandate = async (
     account: string,
@@ -181,9 +186,7 @@ export const stellarAdapter = (
     latest: Ledger,
   ): Promise<OnChainMandate | null> => {
     const ambitPolicy = field(config.policies.ambitPolicy, "policies.ambitPolicy");
-    if (!rule.policies.includes(ambitPolicy) || rule.contextType.kind !== "CallContract") {
-      return null;
-    }
+    if (!isMandateRule(rule) || rule.contextType.kind !== "CallContract") return null;
     const ruleRef = String(rule.id);
     const { contract } = rule.contextType;
     const asset = config.assets.find((a) => a.contract === contract);
@@ -213,15 +216,7 @@ export const stellarAdapter = (
       asset: { symbol: asset.symbol, contract },
       decimals: asset.decimals,
       maxPerPayment: ambit.maxPerPayment,
-      period: limit
-        ? {
-            limit: limit.spendingLimit,
-            ...periodWindow(limit.history, latest.sequence, limit.periodLedgers),
-            length: limit.periodLedgers,
-            lengthUnit: "ledger",
-            maxPayments: MAX_HISTORY_ENTRIES,
-          }
-        : null,
+      period: limit ? toPeriod(limit) : null,
       validUntil:
         rule.validUntil === null
           ? null
@@ -255,6 +250,19 @@ export const stellarAdapter = (
         ambitPolicy: field(config.policies.ambitPolicy, "policies.ambitPolicy"),
         spendingLimit: field(config.policies.spendingLimit, "policies.spendingLimit"),
       }),
+
+    async findMandate(account, mandateHash) {
+      const ambitPolicy = field(config.policies.ambitPolicy, "policies.ambitPolicy");
+      const { rules, latest } = await rulesOf(account);
+      for (const rule of rules.filter(isMandateRule)) {
+        const ambit = await getAmbitConfig(rpc, account, rule.id, {
+          minLedger: latest.sequence,
+          policy: ambitPolicy,
+        });
+        if (ambit?.mandateHash === mandateHash) return String(rule.id);
+      }
+      return null;
+    },
 
     async readMandate(account, ruleRef) {
       const id = Number(ruleRef);

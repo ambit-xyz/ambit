@@ -14,6 +14,7 @@ interface; the CLI, SDK and dashboard only talk to it through these types.
 | `ChainModule`, `chainModuleFor(modules, network)` | One object per chain package; an app picks one by the network's namespace                                |
 | `OwnerSigner`                                     | Signs for the owner, asynchronously; the key stays with the caller                                       |
 | `OnChainMandate`, `InstallState`                  | A mandate as the chain enforces it, in plain types                                                       |
+| `Period`, `periodWindow(period, position)`        | The period cap with every payment the chain holds; the window a payment at a position sees               |
 | `RefusalReason`                                   | Why the chain refused a payment                                                                          |
 | `preCheck`, `explainCheck`, `Remaining`           | Would the chain accept a payment, why not, and what is left; one plain sentence for it                   |
 | `UnsupportedAccount`, `UnsupportedAsset`          | Errors an adapter throws for account code or an asset it cannot read                                     |
@@ -41,6 +42,10 @@ in the chain's order and the first failure wins:
 3. `hashMismatch` (the agent's mandate file is not the one on the chain)
 4. `payeeNotAllowed`, `amountNotPositive`, `amountAboveCap`
 5. `periodCapReached`, `periodHistoryFull` (the chain keeps a limited number of payments per window)
+
+The period window is computed from the mandate's `period.history` at that position, the way the
+chain computes it when the payment runs (`periodWindow`: the entries after `position - length`).
+The chain drops old entries only when a payment runs, so its running total is not used.
 
 Every answer carries `remaining`: `{ perPayment, period, periodResetsAtLedger }` in base units, all
 zero when the mandate allows nothing (missing, ended, incomplete). It is stricter than the chain in

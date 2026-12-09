@@ -52,6 +52,19 @@ listings. The key is used only to sign and is never printed or written.
 - `revoke` refuses a rule that is not a mandate, so it never removes the rule the owner manages the
   account with, and refuses a `--rule` whose mandate does not match the file given with it.
 
+## Assets the config no longer lists
+
+A mandate's rule stays on the chain if its asset is later removed from the network config, and
+its agent may still be able to pay with it. Its amounts cannot be read without the asset's
+decimals, so:
+
+- `revoke <file>` still finds the rule by the file's hash and removes it. So does
+  `revoke --account --rule`.
+- `show` and `check` say which rule and asset it is, that the agent may still pay with it, and
+  give the `revoke` command.
+- `create` refuses, before signing, while any rule on the account is on an unlisted asset: it
+  cannot check that rule for `duplicateAgent`. The error names the rule and how to revoke it.
+
 ## Chains
 
 The CLI talks to a chain only through `ChainAdapter` from `@ambit/core`. It keeps one

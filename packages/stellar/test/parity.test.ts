@@ -2,13 +2,14 @@ import { readFileSync } from "node:fs";
 import { type CheckReason, type OnChainMandate, preCheck, type RefusalReason } from "@ambit/core";
 import { describe, expect, it } from "vitest";
 import { stellar } from "../src/adapter.js";
-import { MAX_HISTORY_ENTRIES, periodWindow } from "../src/window.js";
+import { toPeriod } from "../src/window.js";
 import { loadNetwork } from "./testnet.js";
 
 // The pre-check parity table, also run by the Rust test against the real account and policies
-// (contracts/ambit-policy/tests/parity.rs). Here each row goes through the pre-check, with the
-// period window computed the way the adapter computes it, and the row's chain code is mapped back
-// to a reason the way the adapter maps a refused payment.
+// (contracts/ambit-policy/tests/parity.rs). Here each row's spending-limit data goes through the
+// adapter's own mapping (`toPeriod`), then the pre-check at the payment's ledger, which is where
+// the chain computes its window. The row's chain code is mapped back to a reason the way the
+// adapter maps a refused payment.
 
 type Fields = Record<string, unknown>;
 type Row = {
@@ -78,13 +79,13 @@ const evaluate = (row: Row) => {
           period:
             m.state === "noLimit"
               ? null
-              : {
-                  limit: BigInt(m.periodCap as string),
-                  ...periodWindow(history, at, m.period as number),
-                  length: m.period as number,
-                  lengthUnit: "ledger",
-                  maxPayments: MAX_HISTORY_ENTRIES,
-                },
+              : toPeriod({
+                  spendingLimit: BigInt(m.periodCap as string),
+                  periodLedgers: m.period as number,
+                  history,
+                  // Never read: the window comes from the history.
+                  cachedTotalSpent: history.reduce((sum, e) => sum + e.amount, 0n),
+                }),
           validUntil:
             m.validUntil === null
               ? null

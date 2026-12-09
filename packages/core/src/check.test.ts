@@ -19,12 +19,14 @@ const mandate: OnChainMandate = {
   maxPerPayment: 20n * UNIT,
   period: {
     limit: 100n * UNIT,
-    spent: 87n * UNIT + 5_000_000n,
-    length: 17280,
+    length: 1_500,
     lengthUnit: "ledger",
-    payments: 6,
+    // At position 1000 the window starts after -500, so it holds both: 87.5 USDC, oldest at 500.
+    history: [
+      { amount: 80n * UNIT, position: 500 },
+      { amount: 7n * UNIT + 5_000_000n, position: 900 },
+    ],
     maxPayments: 815,
-    resetsAt: 2_000,
   },
   validUntil: { position: 5_000, unit: "ledger", approxTime: null },
   installState: "complete",
@@ -78,8 +80,12 @@ describe("explainCheck", () => {
   });
 
   it("explains a full payment history and an out-of-date file", () => {
-    const period = { ...(mandate.period as NonNullable<OnChainMandate["period"]>), payments: 815 };
-    const full = { ...mandate, period };
+    const period = mandate.period as NonNullable<OnChainMandate["period"]>;
+    const history = [
+      { amount: 1n, position: 500 },
+      ...Array.from({ length: 814 }, () => ({ amount: 1n, position: 900 })),
+    ];
+    const full = { ...mandate, period: { ...period, history } };
     expect(explain({ amount: 1n }, full)).toBe(
       "This period already holds 815 payments, the most the chain keeps. More frees up at ledger 2000.",
     );

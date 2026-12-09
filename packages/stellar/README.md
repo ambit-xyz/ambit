@@ -36,6 +36,7 @@ config.assets; // [{ symbol: "USDC", contract: "CBIELTK…", decimals: 7 }]
 import { stellar, stellarConfig } from "@ambit/stellar";
 
 const adapter = stellar({ network: "stellar:testnet", config });
+await adapter.findMandate("C…", hash); // the rule that holds this mandate hash, or null
 await adapter.listMandates("C…"); // every Ambit mandate on the account, as OnChainMandate
 await adapter.readMandate("C…", "1"); // one rule, or null if removed or not a mandate
 await adapter.currentPosition(); // { position: <latest ledger>, time: <its close time> }
@@ -51,27 +52,31 @@ await adapter.revokeMandate("C…", ruleRef, owner); // { txHashes }
 - Before reading, it checks that the account runs the account build in `config`, on every call,
   and throws `UnsupportedAccount` if not.
 - A mandate on an asset `config` does not list throws `UnsupportedAsset`, from `listMandates` as
-  well: without the asset's decimals its amounts cannot be read.
+  well: without the asset's decimals its amounts cannot be read. `findMandate` reads only the
+  rules' policies and mandate hashes, so it still finds such a rule, which can then be revoked.
 - `refusalReason` reads each code by the contract that raised it: the account, the network's
   `ambit-policy` or its spending limit. A code from another contract is `unknown`.
 - `stellarChain` is the `ChainModule` for apps that pick a chain by namespace: it builds the
   adapter from a config entry and an owner signer from a secret key.
 - A rule is a mandate only if it lists the network's `ambit-policy`. Without the spending limit it
   reads as `installState: "incomplete"` with `period: null`.
-- `period.spent` is summed from the spending history inside the window, not taken from the
-  policy's cached total, which keeps amounts that have left the window until the next payment.
-  `period.payments` counts the payments in the window, `maxPayments` is 815, the most the spending
-  limit keeps (`3224`, `periodHistoryFull`, beyond), and `resetsAt` is the ledger at which the
-  oldest one leaves the window. The window is `periodWindow` in `window.ts`: a payment at ledger L
-  sees the entries with `ledger > L - period`.
+- `period` holds the spending limit's whole history as `{ amount, position }` (positions are
+  ledgers), mapped by `toPeriod` in `window.ts`, and `maxPayments` 815, the most the spending
+  limit keeps (`3224`, `periodHistoryFull`, beyond). The adapter does not compute the window: the
+  history can hold entries that have left it, and the policy's cached total keeps their amounts
+  until the next payment. `periodWindow` in `@ambit/core` computes it at the position a payment
+  will run at, as the chain does: a payment at ledger L sees the entries with `ledger > L - period`.
 - Writes are signed by the owner on the Default rule, and the owner's account is the source that
   pays the fees.
 - `installMandate` sends the two calls below. It refuses up front if a rule with the mandate's
   name is already on the account. It retries only temporary failures (RPC timeout, expired
   transaction, bad sequence, fee too low), at most 3 times, and reads the chain before each retry,
-  so a call that landed but timed out is not sent twice. If the spending limit cannot be added, it
-  removes the rule again. It never returns unless both calls are on the chain: otherwise it throws
-  `MandateInstallError`, with `rolledBack` telling whether the rule was removed.
+  so a call that landed but timed out is not sent twice. If `add_context_rule` fails after an
+  attempt that may have landed, it waits until that attempt can no longer land (the transaction
+  timeout, 120 s), reads the chain, and goes on with the rule if it is there. If the spending limit
+  cannot be added, it removes the rule again. It never returns unless both calls are on the chain:
+  otherwise it throws `MandateInstallError`. `rolledBack` is true only when nothing of the mandate
+  is left; false when a rule without its spending limit is, or may be, on the chain.
 - `revokeMandate` removes only a rule that lists the network's `ambit-policy`, so never the
   Default rule: without it nobody could manage the account again.
 - Rule IDs only grow and the account has no call that lists rules, so `listMandates` reads the
@@ -154,8 +159,8 @@ In `test/`. Not part of `pnpm test`, which stays offline. Every run uses fresh k
 
 ## Pre-check parity
 
-`test/parity.test.ts` runs every row of `tests/fixtures/checks.json` through the core pre-check,
-with the window computed by `periodWindow`, and maps each row's chain code back to a reason with
+`test/parity.test.ts` runs every row of `tests/fixtures/checks.json` through the adapter's
+`toPeriod` and the core pre-check at the payment's ledger, and maps each row's chain code back to a reason with
 `refusalReason`. `contracts/ambit-policy/tests/parity.rs` runs the same rows against the stock
 account, `ambit-policy` and the stock spending limit. A row is a mandate, the payments made before,
 and one payment; it gives the pre-check's answer and `remaining`, and the code the chain ends with.
