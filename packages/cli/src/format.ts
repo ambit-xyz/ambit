@@ -1,14 +1,5 @@
-import { type ChainPosition, type OnChainMandate, periodWindow } from "@ambit/core";
-import type { Mandate, Period } from "@ambit/mandate";
-
-/** Base units as a decimal amount: 205000000n with 7 decimals is "20.5". */
-export const formatUnits = (amount: bigint, decimals: number): string => {
-  const sign = amount < 0n ? "-" : "";
-  const abs = amount < 0n ? -amount : amount;
-  const base = 10n ** BigInt(decimals);
-  const fraction = (abs % base).toString().padStart(decimals, "0").replace(/0+$/, "");
-  return `${sign}${abs / base}${fraction ? `.${fraction}` : ""}`;
-};
+import { type ChainPosition, isExpiredAt, type OnChainMandate, periodWindow } from "@ambit/core";
+import { fromBaseUnits, type Mandate, type Period } from "@ambit/mandate";
 
 const PER: Record<Period, string> = {
   "1h": "per hour",
@@ -16,10 +7,6 @@ const PER: Record<Period, string> = {
   "7d": "per 7 days",
   "30d": "per 30 days",
 };
-
-/** A mandate whose end has passed. The rule stays on the chain but no longer applies. */
-export const isExpired = (m: OnChainMandate, at: ChainPosition) =>
-  m.validUntil !== null && m.validUntil.position < at.position;
 
 /** Two aligned columns. A list value takes one line per item. */
 const table = (rows: [string, string | string[]][]) =>
@@ -51,7 +38,7 @@ export const describeMandate = (m: Mandate, hash: string) =>
 
 /** A mandate as the chain holds it. `localHash` is the hash of the file it is compared with. */
 export const describeOnChain = (m: OnChainMandate, at: ChainPosition, localHash?: string) => {
-  const amount = (v: bigint) => `${formatUnits(v, m.decimals)} ${m.asset.symbol}`;
+  const amount = (v: bigint) => `${fromBaseUnits(v, m.decimals)} ${m.asset.symbol}`;
   const hash =
     localHash === undefined
       ? m.mandateHash
@@ -59,6 +46,8 @@ export const describeOnChain = (m: OnChainMandate, at: ChainPosition, localHash?
         ? `${m.mandateHash} (matches the file)`
         : `${m.mandateHash} (does NOT match the file, whose hash is ${localHash})`;
   const end = m.validUntil;
+  // A payment made now runs in the next position, as `check` assumes.
+  const next = at.position + 1;
   return table([
     ["Rule", `${m.ruleRef} on ${m.account} (${m.chain})`],
     ["Hash", hash],
@@ -75,8 +64,7 @@ export const describeOnChain = (m: OnChainMandate, at: ChainPosition, localHash?
       "Per period",
       m.period
         ? `at most ${amount(m.period.limit)} per ${m.period.length} ${m.period.lengthUnit}s, ` +
-          // The window a payment would see now: it runs in the next position, as `check` assumes.
-          `${amount(periodWindow(m.period, at.position + 1).spent)} spent in the current window`
+          `${amount(periodWindow(m.period, next).spent)} spent in the current window`
         : "no cap",
     ],
     ["Payees", m.payees],
@@ -85,7 +73,7 @@ export const describeOnChain = (m: OnChainMandate, at: ChainPosition, localHash?
       end === null
         ? "no end"
         : `${end.approxTime ? `about ${end.approxTime.replace(/\.000Z$/, "Z")}, ` : ""}${end.unit} ${end.position}` +
-          (isExpired(m, at) ? " (expired)" : ""),
+          (isExpiredAt(m, next) ? " (expired)" : ""),
     ],
   ]);
 };

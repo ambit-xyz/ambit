@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import {
+  type ChainError,
   MandateInstallError,
   type Period,
   periodWindow,
@@ -161,12 +162,19 @@ describe("findMandate", () => {
 describe("refusalReason", () => {
   const POLICY = capture.ambitPolicy;
   const LIMIT = capture.spendingLimit;
-  const reason = (errors: { source: string; code: number }[]) =>
-    adapterWith().refusalReason(errors);
+  const ASSET = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
+  const VERIFIER = "the-verifier";
+  const config = {
+    ...captureConfig(),
+    assets: [{ symbol: "USDC", contract: ASSET, decimals: 7 }],
+  };
+  const refusal = (errors: ChainError[]) => adapterWith(config).refusalReason(account, errors);
+  const reason = (errors: ChainError[]) => refusal(errors).reason;
 
   it.each([
     [account, 3000, "ruleNotFound"],
     [account, 3002, "ruleNotApplicable"],
+    [account, 3014, "malformedAuth"],
     [account, 3016, "notSigner"],
     [LIMIT, 3221, "periodCapReached"],
     [LIMIT, 3223, "noSigner"],
@@ -179,26 +187,46 @@ describe("refusalReason", () => {
     [POLICY, 9007, "amountNotPositive"],
     [POLICY, 9008, "amountAboveCap"],
     [POLICY, 9011, "noSigner"],
+    [ASSET, 6, "payeeCannotReceive"],
+    [ASSET, 10, "insufficientBalance"],
+    [ASSET, 11, "assetFrozen"],
+    [ASSET, 13, "payeeCannotReceive"],
   ])("%s raising %i → %s", (source, code, expected) => {
-    expect(reason([{ source, code }])).toBe(expected);
+    expect(refusal([{ source, code }])).toEqual({ reason: expected, errors: [{ source, code }] });
+  });
+
+  it("names a signature that does not verify by the host's crypto error, from any contract", () => {
+    const crypto = { source: VERIFIER, code: 2, host: "crypto" };
+    expect(refusal([crypto, { source: account, code: 2, host: "crypto" }])).toEqual({
+      reason: "badSignature",
+      errors: [crypto],
+    });
   });
 
   it("reads a code by the contract that raised it", () => {
     // 9006 from a contract that is not the network's ambit-policy, for example an old deployment.
-    expect(reason([{ source: account, code: 9006 }])).toBe("unknown");
+    expect(reason([{ source: "C-OLD-POLICY", code: 9006 }])).toBe("unknown");
     expect(reason([{ source: POLICY, code: 3221 }])).toBe("unknown");
+    // A token the network does not list may use any numbers, including the account's.
+    expect(reason([{ source: "C-OTHER-TOKEN", code: 3000 }])).toBe("unknown");
+    expect(reason([{ source: account, code: 10 }])).toBe("unknown");
   });
 
-  it("takes the first error it knows and maps the rest to unknown", () => {
+  it("takes the first error it knows, and keeps every error when it knows none", () => {
     expect(
       reason([
         { source: "", code: 1 },
+        { source: account, code: 6, host: "auth" },
         { source: POLICY, code: 9006 },
         { source: LIMIT, code: 3221 },
       ]),
     ).toBe("payeeNotAllowed");
-    expect(reason([{ source: LIMIT, code: 3227 }])).toBe("unknown");
-    expect(reason([])).toBe("unknown");
+    const raw = [
+      { source: LIMIT, code: 3227 },
+      { source: ASSET, code: 6, host: "auth" },
+    ];
+    expect(refusal(raw)).toEqual({ reason: "unknown", errors: raw });
+    expect(refusal([])).toEqual({ reason: "unknown", errors: [] });
   });
 });
 
@@ -266,6 +294,7 @@ describe("stellarChain", () => {
 
 describe("installMandate and revokeMandate", () => {
   const owner = keypairSigner(Keypair.random().secret());
+  const OTHER = "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75";
   const mandate = {
     ...(JSON.parse(
       readFileSync(
@@ -369,6 +398,51 @@ describe("installMandate and revokeMandate", () => {
     const { adapter, calls } = writer(() => done());
     await expect(adapter.installMandate({ rule: 1 }, owner)).rejects.toThrow(TypeError);
     expect(calls).toEqual([]);
+  });
+
+  it.each([
+    [
+      "another network",
+      (c: CompiledMandate) => ({ ...c, network: "stellar:pubnet" }),
+      "is for stellar:pubnet, not stellar:testnet",
+    ],
+    [
+      "another ambit-policy",
+      (c: CompiledMandate) => ({ ...c, rule: { ...c.rule, policies: [OTHER] } }),
+      "names another ambit-policy",
+    ],
+    [
+      "another spending limit",
+      (c: CompiledMandate) => ({ ...c, spendingLimitPolicy: OTHER }),
+      "names another spending limit",
+    ],
+    [
+      "another verifier",
+      (c: CompiledMandate) => ({
+        ...c,
+        rule: { ...c.rule, signers: c.rule.signers.map((x) => ({ ...x, verifier: OTHER })) },
+      }),
+      "names another ed25519 verifier",
+    ],
+    [
+      "an unlisted asset",
+      (c: CompiledMandate) => ({
+        ...c,
+        rule: { ...c.rule, contextType: { type: "CallContract" as const, contract: OTHER } },
+      }),
+      "an asset this network does not list",
+    ],
+  ])("refuses a mandate compiled for %s before signing anything", async (_, change, message) => {
+    const { adapter, calls } = writer(() => done());
+    await expect(adapter.installMandate(change(compiled()), owner)).rejects.toThrow(message);
+    expect(calls).toEqual([]);
+  });
+
+  it("installs a mandate whose period was changed after compiling", async () => {
+    const c = compiled();
+    const { adapter } = writer((fn) => (fn === "add_context_rule" ? done({ id: 4 }) : done()));
+    const changed = { ...c, spendingLimitParams: { ...c.spendingLimitParams, periodLedgers: 60 } };
+    expect((await adapter.installMandate(changed, owner)).ruleRef).toBe("4");
   });
 
   it("revokes a mandate rule", async () => {

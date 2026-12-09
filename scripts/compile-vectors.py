@@ -120,6 +120,7 @@ def compile_vector(mandate: dict) -> dict:
     ledgers = -(-int(seconds) // LEDGER_SECONDS)  # ceil
     limits = mandate["limits"]
     return {
+        "network": mandate["network"],
         "account": mandate["account"],
         "mandateHash": digest,
         "rule": {

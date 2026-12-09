@@ -37,6 +37,7 @@
     {
       "fixture": "valid/basic.json",
       "compiled": {
+        "network": "stellar:testnet",
         "account": "CAWPGCR6NZXBN6HZ6A437EUGKWMEBC576SQFL2I666NUZWK2RCG53X7V",
         "mandateHash": "57d1cc56c7cd0489a7ad98c4048efe4e7495218f58294582a7a1211b2f19c8b2",
         "rule": {
@@ -73,6 +74,7 @@
     {
       "fixture": "valid/mainnet-at-pilot-cap-contract-payee.json",
       "compiled": {
+        "network": "stellar:pubnet",
         "account": "CAWPGCR6NZXBN6HZ6A437EUGKWMEBC576SQFL2I666NUZWK2RCG53X7V",
         "mandateHash": "9b298aa9df547d469598e1a0e9cc98b5b03728bbba9bc81219bf9b1e46cdc9eb",
         "rule": {
@@ -106,6 +108,7 @@
     {
       "fixture": "valid/smallest-amount-no-valid-from.json",
       "compiled": {
+        "network": "stellar:testnet",
         "account": "CAWPGCR6NZXBN6HZ6A437EUGKWMEBC576SQFL2I666NUZWK2RCG53X7V",
         "mandateHash": "2525308119caac09489318a37a02a068f636099d5bb32e684693fafa237d90a8",
         "rule": {
@@ -142,6 +145,7 @@
     {
       "fixture": "valid/unicode-description.json",
       "compiled": {
+        "network": "stellar:testnet",
         "account": "CAWPGCR6NZXBN6HZ6A437EUGKWMEBC576SQFL2I666NUZWK2RCG53X7V",
         "mandateHash": "f0f267b3e2d0ab3d67c6db6e8174a36eca617e32337def3092053fc969f68533",
         "rule": {

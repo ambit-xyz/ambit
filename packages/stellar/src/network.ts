@@ -1,4 +1,4 @@
-import { networkAssets } from "@ambit/core";
+import { isObject, NETWORKS_FILE, networkAssets } from "@ambit/core";
 import type { AssetInfo } from "@ambit/mandate";
 import { StrKey } from "@stellar/stellar-sdk";
 
@@ -44,15 +44,10 @@ const GROUPS = {
   policies: ["spendingLimit", "ambitPolicy"],
 } as const;
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
-
-const FILE = "config/networks.json";
-
 // An unknown field is refused, so a typo cannot leave a contract address unset without notice.
 const checkKeys = (value: Record<string, unknown>, allowed: readonly string[], at: string) => {
   for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) throw new Error(`${FILE}: unknown field ${at}${key}`);
+    if (!allowed.includes(key)) throw new Error(`${NETWORKS_FILE}: unknown field ${at}${key}`);
   }
 };
 
@@ -60,22 +55,24 @@ const checkKeys = (value: Record<string, unknown>, allowed: readonly string[], a
 export const stellarConfig = (entry: Record<string, unknown>): StellarNetworkConfig => {
   checkKeys(entry, [...Object.keys(FIELDS), ...Object.keys(GROUPS), "assets"], "");
   for (const [field, check] of Object.entries(FIELDS)) {
-    if (!check(entry[field])) throw new Error(`${FILE}: ${field} is not valid`);
+    if (!check(entry[field])) throw new Error(`${NETWORKS_FILE}: ${field} is not valid`);
   }
   for (const [group, fields] of Object.entries(GROUPS)) {
     const value = entry[group];
-    if (!isObject(value)) throw new Error(`${FILE}: ${group} is missing`);
+    if (!isObject(value)) throw new Error(`${NETWORKS_FILE}: ${group} is missing`);
     checkKeys(value, fields, `${group}.`);
     for (const field of fields) {
       if (!nullable(isContract)(value[field])) {
-        throw new Error(`${FILE}: ${group}.${field} is not a contract address`);
+        throw new Error(`${NETWORKS_FILE}: ${group}.${field} is not a contract address`);
       }
     }
   }
   const assets = networkAssets(entry);
   for (const asset of assets) {
     if (!StrKey.isValidContract(asset.contract)) {
-      throw new Error(`${FILE}: assets.${asset.symbol}.contract is not a contract address`);
+      throw new Error(
+        `${NETWORKS_FILE}: assets.${asset.symbol}.contract is not a contract address`,
+      );
     }
   }
   return { ...(entry as Omit<StellarNetworkConfig, "assets">), assets };

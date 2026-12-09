@@ -35,8 +35,8 @@ export {
 export {
   ChainReadError,
   type ContractInstance,
+  chainErrors,
   contractErrorCodes,
-  contractErrors,
   createRpc,
   type Ledger,
   type ReadOptions,

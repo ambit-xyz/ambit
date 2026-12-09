@@ -87,6 +87,8 @@ export type CompiledRule = {
 };
 
 export type CompiledMandate = {
+  /** The CAIP-2 network it was compiled for, with that network's contracts. */
+  network: string;
   account: string;
   mandateHash: string;
   rule: CompiledRule;
@@ -162,6 +164,7 @@ export const compile = (input: unknown, ctx: CompileContext): CompileResult => {
   return {
     ok: true,
     compiled: {
+      network: m.network,
       account: m.account,
       mandateHash: hashHex,
       rule,

@@ -3,21 +3,23 @@
 import { type AssetInfo, toBaseUnits } from "@ambit/mandate";
 import type { ChainId } from "./chain.js";
 
-const FILE = "config/networks.json";
+/** The config file, as error messages name it. */
+export const NETWORKS_FILE = "config/networks.json";
 
-const isObject = (v: unknown): v is Record<string, unknown> =>
+/** A plain JSON object: not null, not an array. */
+export const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** One network's entry. Its fields are typed by the chain package. */
 export const networkEntry = (all: unknown, chain: ChainId): Record<string, unknown> => {
   const entry = isObject(all) ? all[chain] : undefined;
-  if (!isObject(entry)) throw new Error(`${FILE} has no entry for ${chain}`);
+  if (!isObject(entry)) throw new Error(`${NETWORKS_FILE} has no entry for ${chain}`);
   return entry;
 };
 
 /** The value, or a throw naming the field when the config has not been filled for it. */
 export const required = <T>(value: T | null, field: string, chain: ChainId): T => {
-  if (value === null) throw new Error(`${FILE}: ${chain}.${field} is not set`);
+  if (value === null) throw new Error(`${NETWORKS_FILE}: ${chain}.${field} is not set`);
   return value;
 };
 
@@ -28,10 +30,10 @@ export const required = <T>(value: T | null, field: string, chain: ChainId): T =
  */
 export const networkAssets = (entry: Record<string, unknown>): AssetInfo[] => {
   const assets = entry.assets;
-  if (!isObject(assets)) throw new Error(`${FILE}: assets is missing`);
+  if (!isObject(assets)) throw new Error(`${NETWORKS_FILE}: assets is missing`);
   return Object.entries(assets).flatMap(([symbol, raw]): AssetInfo[] => {
     const bad = (field?: string) =>
-      new Error(`${FILE}: assets.${symbol}${field ? `.${field}` : ""} is not valid`);
+      new Error(`${NETWORKS_FILE}: assets.${symbol}${field ? `.${field}` : ""} is not valid`);
     if (!isObject(raw)) throw bad();
     const { contract, decimals, pilotCap } = raw;
     if (contract !== null && (typeof contract !== "string" || contract === "")) {

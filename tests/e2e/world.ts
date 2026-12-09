@@ -2,7 +2,7 @@
 // mandate installed through the adapter. The contracts come from the global setup.
 //
 // The agent only signs. A separate submitter account pays the fees, as a facilitator would.
-import { type CheckReason, preCheck, type RefusalReason } from "@ambit/core";
+import { type CheckReason, explainRefusal, preCheck, type RefusalReason } from "@ambit/core";
 import { fromBaseUnits, mandateHash } from "@ambit/mandate";
 import {
   type CompiledMandate,
@@ -13,11 +13,12 @@ import {
 import {
   type AccountSigner,
   addr,
-  contractErrors,
+  chainErrors,
   deployAccount,
   type InvokeResult,
   i128,
   invoke,
+  type Signing,
   signAccountEntry,
 } from "@ambit/stellar/low-level";
 import {
@@ -58,7 +59,7 @@ export type Call = {
   args: xdr.ScVal[];
   ruleIds?: number[];
   /** Defaults to the agent. `null` signs with an empty signer map. */
-  key?: Keypair | null;
+  key?: Signing | null;
 };
 
 export type Refusal = {
@@ -352,7 +353,7 @@ export const createWorld = async (
       ledger: final.ledger,
       result: final.resultXdr.result().switch().name,
       opResult: opResult?.switch().name,
-      errors: contractErrors(final.diagnosticEventsXdr ?? []),
+      errors: chainErrors(final.diagnosticEventsXdr ?? []),
     };
   };
 
@@ -378,7 +379,10 @@ export const createWorld = async (
     if (sim.ok) throw new Error(`${r.label}: the payment went through (${sim.hash})`);
     expect(sim.stage).toBe("simulate");
     expect(sim.errors, `${r.label}: simulation errors`).toContainEqual(expected);
-    expect(adapter.refusalReason(sim.errors), `${r.label}: reason`).toBe(r.reason);
+    expect(adapter.refusalReason(account, sim.errors), `${r.label}: reason`).toEqual({
+      reason: r.reason,
+      errors: [expected],
+    });
 
     const before = await r.unchanged();
     const forced = await force(call);
@@ -386,9 +390,26 @@ export const createWorld = async (
     expect(forced.result).toBe("txFailed");
     expect(forced.opResult).toBe("invokeHostFunctionTrapped");
     expect(forced.errors, `${r.label}: ledger errors`).toContainEqual(expected);
-    expect(adapter.refusalReason(forced.errors), `${r.label}: ledger reason`).toBe(r.reason);
+    expect(adapter.refusalReason(account, forced.errors), `${r.label}: ledger reason`).toEqual({
+      reason: r.reason,
+      errors: [expected],
+    });
     expect(await r.unchanged(), `${r.label}: state`).toEqual(before);
     return forced;
+  };
+
+  /**
+   * Runs `call`, which simulation must refuse, and returns the adapter's reading of the errors.
+   * For refusals that cannot reach the ledger the way `refused` forces them: a token that fails
+   * before the account is asked, or a signature that never verifies.
+   */
+  const simulatedRefusal = async (call: Call, label: string) => {
+    const res = await run(call);
+    if (res.ok) throw new Error(`${label}: the payment went through (${res.hash})`);
+    expect(res.stage, `${label}: stage`).toBe("simulate");
+    const refusal = adapter.refusalReason(account, res.errors);
+    note(`${label}: refused in simulation (${refusal.reason}): ${explainRefusal(refusal)}`);
+    return refusal;
   };
 
   return {
@@ -421,6 +442,7 @@ export const createWorld = async (
     check,
     force,
     refused,
+    simulatedRefusal,
   };
 };
 

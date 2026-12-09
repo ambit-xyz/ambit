@@ -1,4 +1,4 @@
-import { type ChainId, type ContractError, required } from "@ambit/core";
+import { type ChainError, type ChainId, required } from "@ambit/core";
 import {
   Account,
   BASE_FEE,
@@ -72,15 +72,17 @@ export class ChainReadError extends Error {
  * only says `Error(Auth, InvalidAction)` in its error string; the policy's own code is here.
  */
 export const contractErrorCodes = (events: xdr.DiagnosticEvent[]): number[] => [
-  ...new Set(contractErrors(events).map((e) => e.code)),
+  ...new Set(chainErrors(events).flatMap((e) => (e.host ? [] : [e.code]))),
 ];
 
 /**
- * Contract errors in simulation diagnostic events with the contract that raised each, in the order
- * they appear, once each. An event without a contract ID comes from the host: its source is "".
+ * Errors in diagnostic events with the contract that raised each, in the order they appear, once
+ * each. An event without a contract ID comes from the host: its source is "". A contract's own
+ * error keeps its code; an error the host raised, such as a failed signature check, also gets its
+ * type as `host` (`crypto`, `budget`, `auth`…) and the host's code.
  */
-export const contractErrors = (events: xdr.DiagnosticEvent[]): ContractError[] => {
-  const errors: ContractError[] = [];
+export const chainErrors = (events: xdr.DiagnosticEvent[]): ChainError[] => {
+  const errors: ChainError[] = [];
   for (const d of events) {
     const event = d.event();
     const id = event.contractId();
@@ -89,14 +91,21 @@ export const contractErrors = (events: xdr.DiagnosticEvent[]): ContractError[] =
     for (const v of [...body.topics(), body.data()]) {
       if (v.switch() !== xdr.ScValType.scvError()) continue;
       const err = v.error();
-      if (err.switch() !== xdr.ScErrorType.sceContract()) continue;
-      const code = err.contractCode();
-      if (!errors.some((e) => e.source === source && e.code === code))
-        errors.push({ source, code });
+      const error: ChainError =
+        err.switch() === xdr.ScErrorType.sceContract()
+          ? { source, code: err.contractCode() }
+          : { source, code: err.code().value, host: hostType(err.switch()) };
+      if (
+        !errors.some((e) => e.source === source && e.code === error.code && e.host === error.host)
+      )
+        errors.push(error);
     }
   }
   return errors;
 };
+
+/** `sceCrypto` → `crypto`. */
+const hostType = (type: xdr.ScErrorType): string => type.name.replace(/^sce/, "").toLowerCase();
 
 // Simulation does not check the source account, so the all-zero key with sequence 0 is enough.
 const PLACEHOLDER_SOURCE = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";

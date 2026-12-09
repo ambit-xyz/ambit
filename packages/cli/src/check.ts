@@ -59,9 +59,7 @@ const describeRemaining = (r: Remaining, units: (v: bigint) => string, unit = "p
   [
     `at most ${units(r.perPayment)} per payment`,
     r.period === null ? "no period cap" : `${units(r.period)} left in this period`,
-    ...(r.periodResetsAtLedger === null
-      ? []
-      : [`more frees up at ${unit} ${r.periodResetsAtLedger}`]),
+    ...(r.periodResetsAt === null ? [] : [`more frees up at ${unit} ${r.periodResetsAt}`]),
   ].join(", ");
 
 /** A refused payment: the answer has been printed, the exit code says it. */

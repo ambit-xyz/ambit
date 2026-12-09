@@ -37,9 +37,19 @@ export const fund = async (config: StellarNetworkConfig, address: string) => {
   const url = required(config.friendbotUrl, "friendbotUrl", network);
   for (let attempt = 1; ; attempt++) {
     const res = await fetch(`${url}?addr=${encodeURIComponent(address)}`);
-    if (res.ok) return;
+    if (res.ok) break;
     if (attempt === 3) throw new Error(`friendbot failed: ${res.status} ${await res.text()}`);
     await sleep(5000 * attempt);
+  }
+  // Friendbot answers once the account exists, which the RPC server may not have seen yet.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await server(config).getAccount(address);
+      return;
+    } catch (e) {
+      if (attempt === 10) throw e;
+      await sleep(2000);
+    }
   }
 };
 

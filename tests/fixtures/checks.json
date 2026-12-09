@@ -26,7 +26,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 0
     },
@@ -39,7 +39,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 0
     },
@@ -52,7 +52,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 0
     },
@@ -65,7 +65,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 9008
     },
@@ -78,7 +78,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 9007
     },
@@ -91,7 +91,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 9007
     },
@@ -104,7 +104,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 9006
     },
@@ -118,7 +118,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 9006
     },
@@ -143,7 +143,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "50000000",
-        "periodResetsAtLedger": 720
+        "periodResetsAt": 720
       },
       "chain": 9006
     },
@@ -171,7 +171,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "0",
-        "periodResetsAtLedger": 720
+        "periodResetsAt": 720
       },
       "chain": 9008
     },
@@ -199,7 +199,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "0",
-        "periodResetsAtLedger": 720
+        "periodResetsAt": 720
       },
       "chain": 9007
     },
@@ -223,7 +223,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "50000000",
-        "periodResetsAtLedger": 720
+        "periodResetsAt": 720
       },
       "chain": 0
     },
@@ -247,7 +247,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "50000000",
-        "periodResetsAtLedger": 720
+        "periodResetsAt": 720
       },
       "chain": 3221
     },
@@ -275,7 +275,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "0",
-        "periodResetsAtLedger": 720
+        "periodResetsAt": 720
       },
       "chain": 3221
     },
@@ -303,7 +303,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "0",
-        "periodResetsAtLedger": 720
+        "periodResetsAt": 720
       },
       "chain": 3221
     },
@@ -331,7 +331,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "50000000",
-        "periodResetsAtLedger": 721
+        "periodResetsAt": 721
       },
       "chain": 0
     },
@@ -359,7 +359,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "50000000",
-        "periodResetsAtLedger": 721
+        "periodResetsAt": 721
       },
       "chain": 3221
     },
@@ -387,7 +387,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 0
     },
@@ -403,7 +403,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 0
     },
@@ -419,7 +419,7 @@
       "remaining": {
         "perPayment": "0",
         "period": "0",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 3002
     },
@@ -435,7 +435,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 0
     },
@@ -454,7 +454,7 @@
       "remaining": {
         "perPayment": "0",
         "period": "0",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 3000
     },
@@ -470,7 +470,7 @@
       "remaining": {
         "perPayment": "0",
         "period": "0",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 3000
     },
@@ -483,7 +483,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 3002
     },
@@ -500,7 +500,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 3002
     },
@@ -513,7 +513,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": null
     },
@@ -526,7 +526,7 @@
       "remaining": {
         "perPayment": "0",
         "period": "0",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 0,
       "stricter": "the chain lets an incomplete mandate pay with no period limit; the pre-check does not use it"
@@ -543,7 +543,7 @@
       "remaining": {
         "perPayment": "0",
         "period": "0",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 9006,
       "stricter": "the pre-check refuses an incomplete mandate before looking at the payee"
@@ -561,7 +561,7 @@
       "remaining": {
         "perPayment": "0",
         "period": "0",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 3002
     },
@@ -574,7 +574,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 0,
       "stricter": "the chain does not know the local file; an out-of-date file means the agent works from other limits than the chain"
@@ -589,7 +589,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "250000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 9006,
       "stricter": "the chain does not know the local file"
@@ -607,7 +607,7 @@
       "remaining": {
         "perPayment": "0",
         "period": "0",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 3002
     },
@@ -631,7 +631,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "9999999185",
-        "periodResetsAtLedger": 720
+        "periodResetsAt": 720
       },
       "chain": 3224
     },
@@ -655,7 +655,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "0",
-        "periodResetsAtLedger": 720
+        "periodResetsAt": 720
       },
       "chain": 3221
     },
@@ -679,7 +679,7 @@
       "remaining": {
         "perPayment": "100000000",
         "period": "10000000000",
-        "periodResetsAtLedger": null
+        "periodResetsAt": null
       },
       "chain": 0
     }

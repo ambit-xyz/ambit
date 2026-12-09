@@ -1,4 +1,4 @@
-// Compiles a mandate JSON file with `@ambit/mandate` and prints the result. Sends nothing and
+// Compiles a mandate JSON file with `@ambit/stellar` and prints the result. Sends nothing and
 // needs no key: it only shows what the owner's two install calls would contain.
 //
 //   pnpm compile:mandate                      # lists the fixtures
@@ -7,8 +7,8 @@
 //   pnpm compile:mandate <mandate.json> --ledger 1000000 --now 2026-11-20T00:00:00Z
 //
 // The mandate is a file path or the name of a fixture in `tests/fixtures/mandates/valid/` or
-// Without `--ledger` and `--now`, the latest ledger and its close time are read from the network's
-// RPC.
+// `tests/fixtures/mandates/invalid/`. Without `--ledger` and `--now`, the latest ledger and its
+// close time are read from the network's RPC.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";

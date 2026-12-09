@@ -65,6 +65,16 @@ describe("validateMandate", () => {
     expect(result.ok ? [] : result.errors.map((e) => e.code)).toContain("networkMismatch");
   });
 
+  it("reports a start after the end before an end in the past", () => {
+    const mandate = {
+      ...(basic as object),
+      validFrom: "2026-11-10T00:00:00Z",
+      validUntil: "2026-11-05T00:00:00Z",
+    };
+    const result = validateMandate(mandate, ctxFor(mandate));
+    expect(result.ok ? [] : result.errors.map((e) => e.code)).toEqual(["endBeforeStart"]);
+  });
+
   it("names the field in the error", () => {
     const result = validateMandate({ ...(basic as object), extra: 1 }, ctxFor(basic));
     expect(result).toEqual({

@@ -22,13 +22,14 @@ export type CheckReason =
 
 /**
  * What the mandate still allows, in base units. `period` is null when the mandate has no period
- * cap. `periodResetsAtLedger` is when the oldest payment in the window leaves it and frees its
- * amount. All zero when the mandate allows nothing: missing, ended or incomplete.
+ * cap. `periodResetsAt` is the position, in the period's unit, at which the oldest payment in the
+ * window leaves it and frees its amount; null when the window is empty. When the mandate allows
+ * nothing (missing, ended or incomplete) both amounts are zero and `periodResetsAt` is null.
  */
 export type Remaining = {
   perPayment: bigint;
   period: bigint | null;
-  periodResetsAtLedger: number | null;
+  periodResetsAt: number | null;
 };
 
 export type CheckResult =
@@ -45,7 +46,26 @@ export type CheckInput = {
   localHash?: string;
 };
 
-const NOTHING: Remaining = { perPayment: 0n, period: 0n, periodResetsAtLedger: null };
+const NOTHING: Remaining = { perPayment: 0n, period: 0n, periodResetsAt: null };
+
+/** Whether the mandate has ended for a payment at `position`. The end position itself is valid. */
+export const isExpiredAt = (m: OnChainMandate, position: number): boolean =>
+  m.validUntil !== null && m.validUntil.position < position;
+
+/**
+ * A mandate that still lets `agent` pay in `asset` at `position`, if any. Ambit allows one such
+ * mandate per agent and asset, so a second one is refused before it is installed. An incomplete
+ * mandate counts: the chain still lets the agent pay with it.
+ */
+export const findDuplicateAgent = (
+  mandates: readonly OnChainMandate[],
+  agent: string,
+  asset: string,
+  position: number,
+): OnChainMandate | undefined =>
+  mandates.find(
+    (m) => m.agents.includes(agent) && m.asset.contract === asset && !isExpiredAt(m, position),
+  );
 
 /**
  * Would the chain accept this payment? The checks run in the order the chain runs them, and the
@@ -67,8 +87,7 @@ export const preCheck = ({ mandate: m, payment, position, localHash }: CheckInpu
 
   if (payment.network !== m.chain) return refuse("networkMismatch");
   if (payment.asset !== m.asset.contract) return refuse("assetMismatch");
-  // The chain treats the end position itself as still valid.
-  if (m.validUntil !== null && m.validUntil.position < position) return refuse("expired", NOTHING);
+  if (isExpiredAt(m, position)) return refuse("expired", NOTHING);
   if (m.installState === "incomplete" || m.period === null) return refuse("incomplete", NOTHING);
   if (localHash !== undefined && localHash !== m.mandateHash) return refuse("hashMismatch");
   if (!m.payees.includes(payment.to)) return refuse("payeeNotAllowed");
@@ -85,12 +104,12 @@ export const preCheck = ({ mandate: m, payment, position, localHash }: CheckInpu
 
 /** What the mandate still allows for a payment at `position`. */
 const left = (m: OnChainMandate, position: number): Remaining => {
-  if (!m.period) return { perPayment: m.maxPerPayment, period: null, periodResetsAtLedger: null };
+  if (!m.period) return { perPayment: m.maxPerPayment, period: null, periodResetsAt: null };
   const window = periodWindow(m.period, position);
   return {
     perPayment: m.maxPerPayment,
     period: max0(m.period.limit - window.spent),
-    periodResetsAtLedger: window.resetsAt,
+    periodResetsAt: window.resetsAt,
   };
 };
 
@@ -107,9 +126,9 @@ export const explainCheck = (
   const amount = (v: bigint) => `${fromBaseUnits(v, mandate.decimals)} ${symbol}`;
   const r = result.remaining;
   const freesUp =
-    r.periodResetsAtLedger === null
+    r.periodResetsAt === null
       ? ""
-      : ` More frees up at ${mandate.period?.lengthUnit ?? "position"} ${r.periodResetsAtLedger}.`;
+      : ` More frees up at ${mandate.period?.lengthUnit ?? "position"} ${r.periodResetsAt}.`;
   if (result.ok) {
     return (
       `Allowed: ${amount(payment.amount)} to ${payment.to}. ` +

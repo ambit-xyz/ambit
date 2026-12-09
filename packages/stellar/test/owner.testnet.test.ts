@@ -178,7 +178,7 @@ describe("owner flow on testnet", () => {
       expect(answer.ok ? "ok" : answer.reason).toBe(reason);
       const refused = await pay(ruleRef, amount, to);
       expect(refused.ok).toBe(false);
-      if (!refused.ok) expect(adapter().refusalReason(refused.errors)).toBe(reason);
+      if (!refused.ok) expect(adapter().refusalReason(account, refused.errors).reason).toBe(reason);
     }
   });
 
@@ -186,7 +186,7 @@ describe("owner flow on testnet", () => {
     const before = await check(3n * UNIT);
     expect(before).toMatchObject({
       ok: true,
-      remaining: { perPayment: 10n * UNIT, period: 25n * UNIT, periodResetsAtLedger: null },
+      remaining: { perPayment: 10n * UNIT, period: 25n * UNIT, periodResetsAt: null },
     });
     const paid = await pay(ruleRef, 3n * UNIT);
     expect(paid.ok).toBe(true);
@@ -195,7 +195,7 @@ describe("owner flow on testnet", () => {
 
     const after = await check(3n * UNIT);
     expect(after.remaining.period).toBe(22n * UNIT);
-    expect(after.remaining.periodResetsAtLedger).toBe((paid.ok ? paid.ledger : 0) + 720);
+    expect(after.remaining.periodResetsAt).toBe((paid.ok ? paid.ledger : 0) + 720);
   });
 
   it("refuses to revoke the Default rule", async () => {
@@ -210,7 +210,8 @@ describe("owner flow on testnet", () => {
 
     const refused = await pay(ruleRef, 1n * UNIT);
     expect(refused.ok).toBe(false);
-    if (!refused.ok) expect(adapter().refusalReason(refused.errors)).toBe("ruleNotFound");
+    if (!refused.ok)
+      expect(adapter().refusalReason(account, refused.errors).reason).toBe("ruleNotFound");
     expect(await balance(payee)).toBe(3n * UNIT);
   });
 });

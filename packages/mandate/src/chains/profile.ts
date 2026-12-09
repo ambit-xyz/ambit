@@ -22,8 +22,11 @@ export type ChainProfile = {
 
 const PROFILES: readonly ChainProfile[] = [stellarProfile];
 
+const CHAIN_ID = new RegExp(CHAIN_ID_PATTERN);
+
+/** `stellar:testnet` → `{ namespace: "stellar", reference: "testnet" }`, or null on bad syntax. */
 export const splitChainId = (id: string): { namespace: string; reference: string } | null => {
-  if (!new RegExp(CHAIN_ID_PATTERN).test(id)) return null;
+  if (!CHAIN_ID.test(id)) return null;
   const [namespace = "", reference = ""] = id.split(":");
   return { namespace, reference };
 };

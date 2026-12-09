@@ -63,7 +63,7 @@ export const captureConfig = (): StellarNetworkConfig => {
  * A diagnostic event carrying one contract error, as a refused simulation reports it, raised by
  * `contract` (or by the host when absent).
  */
-export const errorEvent = (code: number, contract?: string): xdr.DiagnosticEvent =>
+export const errorEvent = (code: number | xdr.ScError, contract?: string): xdr.DiagnosticEvent =>
   new xdr.DiagnosticEvent({
     inSuccessfulContractCall: false,
     event: new xdr.ContractEvent({
@@ -73,7 +73,10 @@ export const errorEvent = (code: number, contract?: string): xdr.DiagnosticEvent
       body: new xdr.ContractEventBody(
         0,
         new xdr.ContractEventV0({
-          topics: [xdr.ScVal.scvSymbol("error"), xdr.ScVal.scvError(xdr.ScError.sceContract(code))],
+          topics: [
+            xdr.ScVal.scvSymbol("error"),
+            xdr.ScVal.scvError(typeof code === "number" ? xdr.ScError.sceContract(code) : code),
+          ],
           data: xdr.ScVal.scvVoid(),
         }),
       ),
