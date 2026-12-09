@@ -104,16 +104,16 @@ const checkPayees = (m: Mandate): MandateError[] => {
 };
 
 const checkDates = (m: Mandate, ctx: ValidationContext): MandateError[] => {
+  const now = ctx.now.getTime();
   const until = Date.parse(m.validUntil);
-  const from = m.validFrom === undefined ? ctx.now.getTime() : Date.parse(m.validFrom);
+  const from = m.validFrom === undefined ? null : Date.parse(m.validFrom);
   // The pattern accepts shapes like month 13. Date.parse rejects them.
   if (Number.isNaN(until)) return [mandateError("schema", "validUntil")];
-  if (Number.isNaN(from)) return [mandateError("schema", "validFrom")];
-  if (until <= ctx.now.getTime()) return [mandateError("expired", "validUntil")];
-  if (until <= from) return [mandateError("endBeforeStart", "validUntil")];
-  if (until > ctx.now.getTime() + MAX_VALID_DAYS * DAY_MS) {
-    return [mandateError("tooFar", "validUntil")];
-  }
+  if (from !== null && Number.isNaN(from)) return [mandateError("schema", "validFrom")];
+  // A start after the end is the mistake to report, even when the end has passed too.
+  if (from !== null && until <= from) return [mandateError("endBeforeStart", "validUntil")];
+  if (until <= now) return [mandateError("expired", "validUntil")];
+  if (until > now + MAX_VALID_DAYS * DAY_MS) return [mandateError("tooFar", "validUntil")];
   return [];
 };
 

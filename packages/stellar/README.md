@@ -40,7 +40,8 @@ await adapter.findMandate("C…", hash); // the rule that holds this mandate has
 await adapter.listMandates("C…"); // every Ambit mandate on the account, as OnChainMandate
 await adapter.readMandate("C…", "1"); // one rule, or null if removed or not a mandate
 await adapter.currentPosition(); // { position: <latest ledger>, time: <its close time> }
-adapter.refusalReason([{ source: ambitPolicy, code: 9006 }]); // "payeeNotAllowed"
+adapter.refusalReason("C…", [{ source: ambitPolicy, code: 9006 }]);
+// { reason: "payeeNotAllowed", errors: [{ source: ambitPolicy, code: 9006 }] }
 
 const owner = keypairSigner(secret); // or any OwnerSigner
 const at = await adapter.currentPosition();
@@ -54,8 +55,18 @@ await adapter.revokeMandate("C…", ruleRef, owner); // { txHashes }
 - A mandate on an asset `config` does not list throws `UnsupportedAsset`, from `listMandates` as
   well: without the asset's decimals its amounts cannot be read. `findMandate` reads only the
   rules' policies and mandate hashes, so it still finds such a rule, which can then be revoked.
-- `refusalReason` reads each code by the contract that raised it: the account, the network's
-  `ambit-policy` or its spending limit. A code from another contract is `unknown`.
+- `refusalReason(account, errors)` reads each code by the contract that raised it: the paying
+  account, the network's `ambit-policy`, its spending limit, or the Stellar Asset Contract of a
+  listed asset (`10` `insufficientBalance`, `13` and `6` `payeeCannotReceive`, `11`
+  `assetFrozen`; a payee whose account does not exist also gets `13`). A host `crypto` error is
+  `badSignature`: only the verifier's signature check raises one. The first error it knows names
+  the reason and is returned with it; otherwise the reason is `unknown` and every error is
+  returned, so `explainRefusal` from `@ambit/core` can still say what the chain raised. A code from
+  any other contract, an old `ambit-policy` included, is not read: two contracts can use the same
+  numbers.
+- The errors come from `chainErrors` in `low-level`, which keeps contract codes and host errors
+  (`{ source, code, host }`) from the diagnostic events of a simulation, or of a transaction that
+  failed on the ledger.
 - `stellarChain` is the `ChainModule` for apps that pick a chain by namespace: it builds the
   adapter from a config entry and an owner signer from a secret key.
 - A rule is a mandate only if it lists the network's `ambit-policy`. Without the spending limit it
@@ -68,8 +79,11 @@ await adapter.revokeMandate("C…", ruleRef, owner); // { txHashes }
   will run at, as the chain does: a payment at ledger L sees the entries with `ledger > L - period`.
 - Writes are signed by the owner on the Default rule, and the owner's account is the source that
   pays the fees.
-- `installMandate` sends the two calls below. It refuses up front if a rule with the mandate's
-  name is already on the account. It retries only temporary failures (RPC timeout, expired
+- `installMandate` sends the two calls below. Before signing anything it checks that the compiled
+  mandate is for this network and names this config's `ambit-policy`, spending limit and ed25519
+  verifier and a listed asset, so one compiled elsewhere or with an older config cannot install a
+  rule that `listMandates` does not see. The ledger and period values are not compared. It refuses
+  up front if a rule with the mandate's name is already on the account. It retries only temporary failures (RPC timeout, expired
   transaction, bad sequence, fee too low), at most 3 times, and reads the chain before each retry,
   so a call that landed but timed out is not sent twice. If `add_context_rule` fails after an
   attempt that may have landed, it waits until that attempt can no longer land (the transaction
@@ -120,6 +134,7 @@ const { rule, ambitPolicyParams, spendingLimitPolicy, spendingLimitParams } = re
 | mandate hash                                    | `rule.name`: `ambit:` + first 8 hex characters (14 bytes, limit 20)                      |
 | mandate hash, `maxPerPayment`, `payees`         | `ambitPolicyParams`, amounts in the asset's base units (`bigint`)                        |
 | `maxPerPeriod`, `period`                        | `spendingLimitParams`, period `1h` 720, `1d` 17,280, `7d` 120,960, `30d` 518,400 ledgers |
+| `network`, `account`, mandate hash              | `network`, `account`, `mandateHash`: what the install checks and signs for               |
 | `id`, `description`, `agent.label`, `validFrom` | not on-chain                                                                             |
 
 The output is plain data (`bigint`, `Uint8Array`, strings), not XDR, so it can be shown to the

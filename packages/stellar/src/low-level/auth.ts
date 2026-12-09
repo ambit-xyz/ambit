@@ -4,7 +4,7 @@
 // for the smart account are signed, then the second simulation runs `__check_auth` for real
 // (verifier and policies included) and returns the footprint the transaction needs.
 
-import { type ChainId, type ContractError, type OwnerSigner, required } from "@ambit/core";
+import { type ChainError, type ChainId, type OwnerSigner, required } from "@ambit/core";
 import {
   Address,
   BASE_FEE,
@@ -18,7 +18,7 @@ import {
 } from "@stellar/stellar-sdk";
 import type { StellarNetworkConfig } from "../network.js";
 import { ed25519ExternalSigner } from "./account.js";
-import { contractErrorCodes, contractErrors } from "./rpc.js";
+import { chainErrors, contractErrorCodes } from "./rpc.js";
 import { addr, struct, u32 } from "./scval.js";
 
 const sha256 = (data: Buffer): Buffer => hash(data);
@@ -104,7 +104,7 @@ export type InvokeResult =
       error: string;
       codes: number[];
       /** The same errors with the contract that raised each, for `refusalReason`. */
-      errors: ContractError[];
+      errors: ChainError[];
       /**
        * Worth sending again: the network did not take it (timeout, expired, bad sequence, busy).
        * A refusal by a contract is not: it would be refused again.
@@ -119,7 +119,7 @@ const simulationFailure = (sim: rpc.Api.SimulateTransactionErrorResponse): Invok
   stage: "simulate",
   error: sim.error,
   codes: contractErrorCodes(sim.events ?? []),
-  errors: contractErrors(sim.events ?? []),
+  errors: chainErrors(sim.events ?? []),
   transient: false,
   maybeApplied: false,
 });
@@ -192,12 +192,15 @@ export const invoke = async (opts: {
   if (final.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
     // NOT_FOUND after polling: the network accepted it but it has not shown up. It may still land.
     const notFound = final.status === rpc.Api.GetTransactionStatus.NOT_FOUND;
+    // A transaction that failed on the ledger carries its errors, as simulation does, when the
+    // RPC server keeps diagnostic events.
+    const events = notFound ? [] : (final.diagnosticEventsXdr ?? []);
     return {
       ok: false,
       stage: "submit",
       error: `${final.status} (${sent.hash})`,
-      codes: [],
-      errors: [],
+      codes: contractErrorCodes(events),
+      errors: chainErrors(events),
       transient: notFound,
       maybeApplied: notFound,
     };

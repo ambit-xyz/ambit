@@ -53,8 +53,6 @@ export const accountPublicKey = (address: string): Uint8Array => {
   return key;
 };
 
-/** True for a valid ed25519 account address (G...). */
 export const isAccountAddress = (address: string): boolean => isValid(address, VERSION_ACCOUNT);
 
-/** True for a valid contract address (C...). */
 export const isContractAddress = (address: string): boolean => isValid(address, VERSION_CONTRACT);

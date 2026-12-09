@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { type CheckResult, explainCheck, type PaymentRequest, preCheck } from "./check.js";
+import {
+  type CheckResult,
+  explainCheck,
+  findDuplicateAgent,
+  isExpiredAt,
+  type PaymentRequest,
+  preCheck,
+} from "./check.js";
 import type { OnChainMandate } from "./types.js";
 
 // Which payment passes is pinned by the parity table (tests/fixtures/checks.json), run here by
@@ -97,5 +104,28 @@ describe("explainCheck", () => {
       localHash: "bb".repeat(32),
     });
     expect(explainCheck(stale, mandate, payment)).toContain("the file is out of date");
+  });
+});
+
+describe("isExpiredAt", () => {
+  it("treats the end position as still valid", () => {
+    expect(isExpiredAt(mandate, 5_000)).toBe(false);
+    expect(isExpiredAt(mandate, 5_001)).toBe(true);
+    expect(isExpiredAt({ ...mandate, validUntil: null }, 1e9)).toBe(false);
+  });
+});
+
+describe("findDuplicateAgent", () => {
+  const other = { ...mandate, ruleRef: "5", asset: { symbol: "EURC", contract: "C-EURC" } };
+
+  it("finds a mandate of the same agent and asset that can still pay", () => {
+    expect(findDuplicateAgent([other, mandate], "G-AGENT", "C-USDC", 5_000)?.ruleRef).toBe("4");
+  });
+
+  it("counts an incomplete mandate, not an ended one or another agent's", () => {
+    const incomplete = { ...mandate, installState: "incomplete" as const, period: null };
+    expect(findDuplicateAgent([incomplete], "G-AGENT", "C-USDC", 1_000)).toBe(incomplete);
+    expect(findDuplicateAgent([mandate], "G-AGENT", "C-USDC", 5_001)).toBeUndefined();
+    expect(findDuplicateAgent([mandate], "G-OTHER", "C-USDC", 1_000)).toBeUndefined();
   });
 });

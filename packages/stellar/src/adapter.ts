@@ -34,9 +34,9 @@ export type StellarAdapterOptions = {
   rpcUrl?: string;
 };
 
-/** Reasons by the contract that raised the code. Any contract but the two policies is the account. */
+/** Reasons by the contract that raised the code. */
 const REFUSALS: Record<
-  "account" | "ambitPolicy" | "spendingLimit",
+  "account" | "ambitPolicy" | "spendingLimit" | "asset",
   Record<number, RefusalReason>
 > = {
   account: {
@@ -44,6 +44,7 @@ const REFUSALS: Record<
     // UnvalidatedContext: expired, a call to another contract, or a signer not on the rule. The
     // chain cannot tell them apart.
     3002: "ruleNotApplicable",
+    3014: "malformedAuth",
     3016: "notSigner",
   },
   ambitPolicy: {
@@ -63,7 +64,18 @@ const REFUSALS: Record<
     3223: "noSigner",
     3224: "periodHistoryFull",
   },
+  // The Stellar Asset Contract of a listed asset. The payer is the smart account, a contract, so
+  // a missing account or trustline is the payee's.
+  asset: {
+    6: "payeeCannotReceive",
+    10: "insufficientBalance",
+    11: "assetFrozen",
+    13: "payeeCannotReceive",
+  },
 };
+
+/** Errors the host raises itself, by type. Only a signature check fails with a crypto error. */
+const HOST_REFUSALS: Record<string, RefusalReason> = { crypto: "badSignature" };
 
 /** Sends one call to `account`, authorized by the owner on the Default rule and paid by them. */
 export type SendAsOwner = (
@@ -81,6 +93,9 @@ export type AdapterInternals = {
   retryDelayMs?: number;
   wait?: (ms: number) => Promise<void>;
 };
+
+/** A rule scoped to one contract, as every mandate rule is. */
+type MandateRule = ContextRule & { contextType: { kind: "CallContract"; contract: string } };
 
 const RETRY_DELAY_MS = 3000;
 const DEFAULT_RULE = 0;
@@ -174,8 +189,44 @@ export const stellarAdapter = (
     return getContextRule(rpc, account, Number(ruleRef), { minLedger: latest.sequence });
   };
 
+  /**
+   * A compiled mandate made for this network with its current contracts, or a throw naming what
+   * differs. One compiled for another network or with an older config would install a rule that
+   * `listMandates` and `revokeMandate` do not see as a mandate, while its agent may still pay.
+   * The ledger and period values are not compared: they depend on when it was compiled.
+   */
+  const installable = (compiled: unknown): CompiledMandate => {
+    const c = compiled as CompiledMandate;
+    if (
+      typeof c?.account !== "string" ||
+      typeof c.network !== "string" ||
+      typeof c.rule?.name !== "string"
+    ) {
+      throw new TypeError("not a compiled Stellar mandate");
+    }
+    const stale = (what: string) =>
+      new Error(`the compiled mandate ${what}: compile it again with this network's config`);
+    if (c.network !== network) throw stale(`is for ${c.network}, not ${network}`);
+    const ambitPolicy = field(config.policies.ambitPolicy, "policies.ambitPolicy");
+    if (c.rule.policies.length !== 1 || c.rule.policies[0] !== ambitPolicy) {
+      throw stale("names another ambit-policy");
+    }
+    if (c.spendingLimitPolicy !== field(config.policies.spendingLimit, "policies.spendingLimit")) {
+      throw stale("names another spending limit");
+    }
+    const verifier = field(config.verifiers.ed25519, "verifiers.ed25519");
+    if (c.rule.signers.some((s) => s.verifier !== verifier)) {
+      throw stale("names another ed25519 verifier");
+    }
+    const { contract } = c.rule.contextType;
+    if (!config.assets.some((a) => a.contract === contract)) {
+      throw stale(`is for ${contract}, an asset this network does not list`);
+    }
+    return c;
+  };
+
   /** A rule with ambit-policy on one contract: an Ambit mandate. */
-  const isMandateRule = (rule: ContextRule) =>
+  const isMandateRule = (rule: ContextRule): rule is MandateRule =>
     rule.policies.includes(field(config.policies.ambitPolicy, "policies.ambitPolicy")) &&
     rule.contextType.kind === "CallContract";
 
@@ -186,7 +237,7 @@ export const stellarAdapter = (
     latest: Ledger,
   ): Promise<OnChainMandate | null> => {
     const ambitPolicy = field(config.policies.ambitPolicy, "policies.ambitPolicy");
-    if (!isMandateRule(rule) || rule.contextType.kind !== "CallContract") return null;
+    if (!isMandateRule(rule)) return null;
     const ruleRef = String(rule.id);
     const { contract } = rule.contextType;
     const asset = config.assets.find((a) => a.contract === contract);
@@ -284,13 +335,10 @@ export const stellarAdapter = (
     },
 
     async installMandate(compiled, owner) {
-      const c = compiled as CompiledMandate;
-      if (typeof c?.account !== "string" || typeof c.rule?.name !== "string") {
-        throw new TypeError("not a compiled Stellar mandate");
-      }
+      const c = installable(compiled);
       const { account } = c;
       await accountInstance(account);
-      const ambitPolicy = c.rule.policies[0] as string;
+      const [ambitPolicy] = c.rule.policies as [string];
       const ruleArgs = [
         xdr.ScVal.scvVec([sym("CallContract"), addr(c.rule.contextType.contract)]),
         xdr.ScVal.scvString(c.rule.name),
@@ -373,20 +421,25 @@ export const stellarAdapter = (
       return { txHashes: removed.hash ? [removed.hash] : [] };
     },
 
-    // The first error the table knows names the reason. Errors come innermost first.
-    refusalReason(errors) {
+    // The first error the tables know names the reason. Errors come innermost first.
+    refusalReason(account, errors) {
       const { ambitPolicy, spendingLimit } = config.policies;
-      for (const { source, code } of errors) {
-        const from =
-          source === ambitPolicy
-            ? "ambitPolicy"
+      const assets = new Set(config.assets.map((a) => a.contract));
+      const table = (source: string) =>
+        source === account
+          ? REFUSALS.account
+          : source === ambitPolicy
+            ? REFUSALS.ambitPolicy
             : source === spendingLimit
-              ? "spendingLimit"
-              : "account";
-        const reason = REFUSALS[from][code];
-        if (reason) return reason;
+              ? REFUSALS.spendingLimit
+              : assets.has(source)
+                ? REFUSALS.asset
+                : undefined;
+      for (const error of errors) {
+        const reason = error.host ? HOST_REFUSALS[error.host] : table(error.source)?.[error.code];
+        if (reason) return { reason, errors: [error] };
       }
-      return "unknown";
+      return { reason: "unknown", errors };
     },
   };
 };

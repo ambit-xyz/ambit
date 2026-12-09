@@ -3,13 +3,15 @@ import { dirname, join } from "node:path";
 import {
   type ChainId,
   chainModuleFor,
+  findDuplicateAgent,
+  isObject,
   networkAssets,
   networkEntry,
   type OnChainMandate,
   UnsupportedAsset,
 } from "@ambit/core";
 import { type Mandate, MESSAGES, mandateHash, validateMandate } from "@ambit/mandate";
-import { describeMandate, describeOnChain, isExpired, toAp2 } from "./format.js";
+import { describeMandate, describeOnChain, toAp2 } from "./format.js";
 import { CliError, type Deps } from "./io.js";
 import { type OwnerOptions, ownerSigner } from "./owner.js";
 
@@ -17,9 +19,6 @@ export type NetworkOptions = { network?: string; config?: string; rpcUrl?: strin
 /** A rule named directly, for when the mandate file is lost. */
 export type RuleOptions = { account?: string; rule?: string };
 type Signing = OwnerOptions & { yes?: boolean };
-
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  typeof v === "object" && v !== null && !Array.isArray(v);
 
 const readMandateFile = async (file: string) => {
   const text = await readFile(file, "utf8");
@@ -134,12 +133,12 @@ export const createMandate = async (
       ruleArgs(chain.network, e.account, e.ruleRef),
     );
   }
-  // An incomplete mandate counts: it still lets the agent pay.
-  const clash = onChain.find(
-    (x) =>
-      x.agents.includes(m.agent.signer.publicKey) &&
-      x.asset.contract === m.asset.contract &&
-      !isExpired(x, at),
+  // The install runs in a later position, so a mandate ending at the last closed one is over.
+  const clash = findDuplicateAgent(
+    onChain,
+    m.agent.signer.publicKey,
+    m.asset.contract,
+    at.position + 1,
   );
   if (clash) {
     throw new CliError(MESSAGES.duplicateAgent, [

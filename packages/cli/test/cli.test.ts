@@ -90,7 +90,7 @@ const fakeChain = (rules: OnChainMandate[] = []) => {
           writes.push({ fn: "revoke", owner: owner.address, args: [account, ruleRef] });
           return { txHashes: ["h9"] };
         },
-        refusalReason: () => "unknown",
+        refusalReason: (_account, errors) => ({ reason: "unknown", errors }),
       };
       return adapter;
     },

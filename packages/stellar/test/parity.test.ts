@@ -18,7 +18,7 @@ type Row = {
   payment?: Fields;
   history?: { at: number; amount: string; count?: number }[];
   expected: "ok" | CheckReason;
-  remaining: { perPayment: string; period: string | null; periodResetsAtLedger: number | null };
+  remaining: { perPayment: string; period: string | null; periodResetsAt: number | null };
   chain: number | null;
   stricter?: string;
 };
@@ -32,6 +32,7 @@ const NETWORK = "stellar:testnet";
 const config = loadNetwork(NETWORK);
 const adapter = stellar({ network: NETWORK, config });
 const ASSET = "mandate-asset";
+const ACCOUNT = "the-account";
 const HASH = "aa".repeat(32);
 
 /** The reason the adapter gives a chain code, with the code raised by the contract that owns it. */
@@ -41,8 +42,8 @@ const chainReason = (code: number): RefusalReason => {
       ? (config.policies.ambitPolicy as string)
       : code >= 3220
         ? (config.policies.spendingLimit as string)
-        : "the-account";
-  return adapter.refusalReason([{ source, code }]);
+        : ACCOUNT;
+  return adapter.refusalReason(ACCOUNT, [{ source, code }]).reason;
 };
 
 // The chain raises one code, `UnvalidatedContext`, for a rule that has ended and for a call to
@@ -136,10 +137,8 @@ describe("pre-check parity table", () => {
     expect(result.remaining).toEqual({
       perPayment: BigInt(row.remaining.perPayment),
       period: row.remaining.period === null ? null : BigInt(row.remaining.period),
-      periodResetsAtLedger:
-        row.remaining.periodResetsAtLedger === null
-          ? null
-          : table.start + row.remaining.periodResetsAtLedger,
+      periodResetsAt:
+        row.remaining.periodResetsAt === null ? null : table.start + row.remaining.periodResetsAt,
     });
 
     // The pre-check and the chain agree, except where the row says why the pre-check is stricter.

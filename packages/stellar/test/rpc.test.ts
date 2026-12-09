@@ -2,8 +2,8 @@ import { type rpc, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import {
   ChainReadError,
+  chainErrors,
   contractErrorCodes,
-  contractErrors,
   createRpc,
   type RpcServer,
 } from "../src/low-level/rpc.js";
@@ -122,7 +122,7 @@ describe("contractErrorCodes", () => {
   });
 });
 
-describe("contractErrors", () => {
+describe("chainErrors", () => {
   const POLICY = captureConfig().policies.ambitPolicy as string;
 
   it("keeps the contract that raised each error, once per contract and code", () => {
@@ -132,10 +132,20 @@ describe("contractErrors", () => {
       errorEvent(3002, ACCOUNT),
       errorEvent(7),
     ];
-    expect(contractErrors(events)).toEqual([
+    expect(chainErrors(events)).toEqual([
       { source: POLICY, code: 9006 },
       { source: ACCOUNT, code: 3002 },
       { source: "", code: 7 },
     ]);
+  });
+
+  it("keeps a host error with its type, apart from contract codes", () => {
+    const crypto = xdr.ScError.sceCrypto(xdr.ScErrorCode.scecInvalidInput());
+    const events = [errorEvent(crypto, ACCOUNT), errorEvent(2, ACCOUNT)];
+    expect(chainErrors(events)).toEqual([
+      { source: ACCOUNT, code: 2, host: "crypto" },
+      { source: ACCOUNT, code: 2 },
+    ]);
+    expect(contractErrorCodes(events)).toEqual([2]);
   });
 });

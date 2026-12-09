@@ -1,3 +1,4 @@
+import type { ChainError } from "./adapter.js";
 import type { ChainId } from "./chain.js";
 
 /** `incomplete`: the period-cap policy is missing from the rule. */
@@ -50,13 +51,16 @@ export type OnChainMandate = {
 /**
  * Why the chain refused a payment. `ruleNotApplicable` covers three cases the chain cannot tell
  * apart: the rule has expired, the call is to another contract, or the signer is not on the rule.
+ * The asset's own refusals (`insufficientBalance`, `payeeCannotReceive`, `assetFrozen`) and a
+ * signature that does not verify (`badSignature`) are not about the mandate.
  */
 export type RefusalReason =
   | "ruleNotFound"
   | "ruleNotApplicable"
-  | "expired"
   | "notSigner"
   | "noSigner"
+  | "badSignature"
+  | "malformedAuth"
   | "wrongContract"
   | "functionNotAllowed"
   | "badArgs"
@@ -66,4 +70,13 @@ export type RefusalReason =
   | "amountAboveCap"
   | "periodCapReached"
   | "periodHistoryFull"
+  | "insufficientBalance"
+  | "payeeCannotReceive"
+  | "assetFrozen"
   | "unknown";
+
+/**
+ * A refusal with the errors behind it: the one that names the reason, or for `unknown` every error
+ * the chain raised, so the cause can still be looked up.
+ */
+export type Refusal = { reason: RefusalReason; errors: ChainError[] };

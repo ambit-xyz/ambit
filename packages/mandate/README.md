@@ -42,7 +42,7 @@ of December. More examples: `tests/fixtures/mandates/valid/`.
 ## Rules
 
 - `network` is a CAIP-2 chain ID: `stellar:testnet` or `stellar:pubnet`. Its namespace picks the
-  chain profile. An unknown namespace or reference is `chainNotSupported`.
+  chain profile (`splitChainId` splits it, `profileFor` finds the profile). An unknown namespace or reference is `chainNotSupported`.
 - `asset` must be one of the assets the network supports, passed in as `assets` from the network
   config (`assetNotSupported`), with that asset's contract (`assetContractMismatch`). No asset is
   built in.
@@ -52,7 +52,9 @@ of December. More examples: `tests/fixtures/mandates/valid/`.
   the agent key is an ed25519 G-address.
 - Unknown fields are an error, so a typo cannot silently drop a limit.
 - `payees`: 1 to 20 unique addresses, not the account itself. Stellar: G- or C-addresses.
-- `validUntil` is after now and after `validFrom`, and at most 366 days ahead.
+- `validUntil` is after now and after `validFrom`, and at most 366 days ahead. One date error is
+  reported: a `validFrom` after `validUntil` is `endBeforeStart` even when `validUntil` has also
+  passed.
 - On a profile's pilot networks (Stellar: `stellar:pubnet`), `maxPerPeriod` is at most the
   asset's `pilotCap`. An asset without a `pilotCap` is not allowed there.
 
