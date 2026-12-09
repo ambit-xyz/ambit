@@ -3,22 +3,25 @@ import type { ChainId } from "./chain.js";
 /** `incomplete`: the period-cap policy is missing from the rule. */
 export type InstallState = "complete" | "incomplete";
 
+/** One payment the period cap holds: its amount in base units and the position it ran at. */
+export type PeriodEntry = { amount: bigint; position: number };
+
 /**
- * The period cap as the chain holds it: a rolling window of `length` positions. Amounts in base
- * units, positions in `lengthUnit`.
+ * The period cap as the chain holds it: a rolling window of `length` positions. A payment at
+ * position P counts the entries after position P - length. Amounts in base units, positions in
+ * `lengthUnit`.
+ *
+ * The chain only drops old entries when a payment runs, so `history` can still hold entries that
+ * have left the window. Use `periodWindow` for what a payment at a given position would see.
  */
 export type Period = {
   limit: bigint;
-  /** Paid inside the window that ends at the position the mandate was read at. */
-  spent: bigint;
   length: number;
   lengthUnit: string;
-  /** Payments inside that window. */
-  payments: number;
+  /** Every entry the chain holds, oldest first. */
+  history: PeriodEntry[];
   /** Payments the chain keeps per window, or null if it has no such limit. */
   maxPayments: number | null;
-  /** When the oldest payment in the window leaves it and frees its amount, or null if none. */
-  resetsAt: number | null;
 };
 
 /** A mandate as a chain enforces it, in plain types that every chain package returns. */

@@ -1,5 +1,6 @@
 import { fromBaseUnits } from "@ambit/mandate";
 import type { ChainId } from "./chain.js";
+import { periodWindow } from "./period.js";
 import type { OnChainMandate } from "./types.js";
 
 /** A payment the agent is about to sign. `asset` is the asset's contract, `amount` base units. */
@@ -57,7 +58,7 @@ const NOTHING: Remaining = { perPayment: 0n, period: 0n, periodResetsAtLedger: n
  */
 export const preCheck = ({ mandate: m, payment, position, localHash }: CheckInput): CheckResult => {
   if (!m) return { ok: false, reason: "ruleNotFound", ruleRef: null, remaining: NOTHING };
-  const refuse = (reason: CheckReason, remaining = left(m)): CheckResult => ({
+  const refuse = (reason: CheckReason, remaining = left(m, position)): CheckResult => ({
     ok: false,
     reason,
     ruleRef: m.ruleRef,
@@ -73,18 +74,25 @@ export const preCheck = ({ mandate: m, payment, position, localHash }: CheckInpu
   if (!m.payees.includes(payment.to)) return refuse("payeeNotAllowed");
   if (payment.amount <= 0n) return refuse("amountNotPositive");
   if (payment.amount > m.maxPerPayment) return refuse("amountAboveCap");
-  if (m.period.spent + payment.amount > m.period.limit) return refuse("periodCapReached");
-  if (m.period.maxPayments !== null && m.period.payments >= m.period.maxPayments) {
+  // The window the payment itself will see, so the answer matches the chain's at that position.
+  const window = periodWindow(m.period, position);
+  if (window.spent + payment.amount > m.period.limit) return refuse("periodCapReached");
+  if (m.period.maxPayments !== null && window.payments >= m.period.maxPayments) {
     return refuse("periodHistoryFull");
   }
-  return { ok: true, ruleRef: m.ruleRef, remaining: left(m) };
+  return { ok: true, ruleRef: m.ruleRef, remaining: left(m, position) };
 };
 
-const left = (m: OnChainMandate): Remaining => ({
-  perPayment: m.maxPerPayment,
-  period: m.period ? max0(m.period.limit - m.period.spent) : null,
-  periodResetsAtLedger: m.period?.resetsAt ?? null,
-});
+/** What the mandate still allows for a payment at `position`. */
+const left = (m: OnChainMandate, position: number): Remaining => {
+  if (!m.period) return { perPayment: m.maxPerPayment, period: null, periodResetsAtLedger: null };
+  const window = periodWindow(m.period, position);
+  return {
+    perPayment: m.maxPerPayment,
+    period: max0(m.period.limit - window.spent),
+    periodResetsAtLedger: window.resetsAt,
+  };
+};
 
 const max0 = (v: bigint) => (v < 0n ? 0n : v);
 
@@ -130,6 +138,6 @@ export const explainCheck = (
     case "periodCapReached":
       return `Over the cap per period: ${amount(r.period ?? 0n)} left in this period.${freesUp}`;
     case "periodHistoryFull":
-      return `This period already holds ${mandate.period?.payments} payments, the most the chain keeps.${freesUp}`;
+      return `This period already holds ${mandate.period?.maxPayments} payments, the most the chain keeps.${freesUp}`;
   }
 };

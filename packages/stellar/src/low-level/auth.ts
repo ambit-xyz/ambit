@@ -124,6 +124,9 @@ const simulationFailure = (sim: rpc.Api.SimulateTransactionErrorResponse): Invok
   maybeApplied: false,
 });
 
+/** How long a transaction `invoke` builds stays valid. After that it can no longer land. */
+export const TX_TIMEOUT_SECONDS = 120;
+
 // Transaction results that mean the network did not take the transaction, not that it failed.
 const RETRYABLE_RESULTS = new Set(["txBadSeq", "txTooLate", "txInsufficientFee"]);
 
@@ -151,7 +154,7 @@ export const invoke = async (opts: {
       networkPassphrase: config.networkPassphrase,
     })
       .addOperation(Operation.invokeContractFunction({ ...call, ...(auth ? { auth } : {}) }))
-      .setTimeout(120)
+      .setTimeout(TX_TIMEOUT_SECONDS)
       .build();
 
   const recorded = await server.simulateTransaction(await build());

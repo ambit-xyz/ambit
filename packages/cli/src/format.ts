@@ -1,4 +1,4 @@
-import type { ChainPosition, OnChainMandate } from "@ambit/core";
+import { type ChainPosition, type OnChainMandate, periodWindow } from "@ambit/core";
 import type { Mandate, Period } from "@ambit/mandate";
 
 /** Base units as a decimal amount: 205000000n with 7 decimals is "20.5". */
@@ -75,7 +75,8 @@ export const describeOnChain = (m: OnChainMandate, at: ChainPosition, localHash?
       "Per period",
       m.period
         ? `at most ${amount(m.period.limit)} per ${m.period.length} ${m.period.lengthUnit}s, ` +
-          `${amount(m.period.spent)} spent in the current window`
+          // The window a payment would see now: it runs in the next position, as `check` assumes.
+          `${amount(periodWindow(m.period, at.position + 1).spent)} spent in the current window`
         : "no cap",
     ],
     ["Payees", m.payees],

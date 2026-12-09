@@ -44,12 +44,11 @@ const onChain = (over: Partial<OnChainMandate> = {}): OnChainMandate => ({
   maxPerPayment: 20n * UNIT,
   period: {
     limit: 100n * UNIT,
-    spent: 3n * UNIT,
     length: 17280,
     lengthUnit: "ledger",
-    payments: 1,
+    // Leaves the window at AT.position + 500.
+    history: [{ amount: 3n * UNIT, position: AT.position + 500 - 17280 }],
     maxPayments: 815,
-    resetsAt: AT.position + 500,
   },
   validUntil: { position: AT.position + 1000, unit: "ledger", approxTime: "2026-11-20T01:23:20Z" },
   installState: "complete",
@@ -67,6 +66,10 @@ const fakeChain = (rules: OnChainMandate[] = []) => {
     }),
     read: async (account: string, ref: string): Promise<OnChainMandate | null> =>
       rules.find((r) => r.account === account && r.ruleRef === ref) ?? null,
+    list: async (account: string): Promise<OnChainMandate[]> =>
+      rules.filter((r) => r.account === account),
+    find: async (account: string, hash: string): Promise<string | null> =>
+      rules.find((r) => r.account === account && r.mandateHash === hash)?.ruleRef ?? null,
   };
   const module: ChainModule = {
     namespace: "stellar",
@@ -76,7 +79,8 @@ const fakeChain = (rules: OnChainMandate[] = []) => {
         chain: opts.network,
         currentPosition: async () => AT,
         compile: (m, at) => real.compile(m, at),
-        listMandates: async (account) => state.rules.filter((r) => r.account === account),
+        findMandate: (account, hash) => state.find(account, hash),
+        listMandates: (account) => state.list(account),
         readMandate: (account, ref) => state.read(account, ref),
         installMandate: async (compiled, owner: OwnerSigner) => {
           writes.push({ fn: "install", owner: owner.address, args: [compiled] });
@@ -97,6 +101,21 @@ const fakeChain = (rules: OnChainMandate[] = []) => {
     },
   };
   return { module, writes, state };
+};
+
+const OLD_ASSET = "C".padEnd(56, "B");
+
+/** The file's mandate is rule 3, on an asset the config no longer lists. */
+const unlisted = () => {
+  const chain = fakeChain();
+  chain.state.find = async (_, hash) => (hash === HASH ? "3" : null);
+  chain.state.read = async (account, ref) => {
+    throw new UnsupportedAsset(account, ref, OLD_ASSET);
+  };
+  chain.state.list = async (account) => {
+    throw new UnsupportedAsset(account, "3", OLD_ASSET);
+  };
+  return chain;
 };
 
 let dir: string;
@@ -426,6 +445,14 @@ describe("mandate revoke", () => {
     expect(r.writes[0]?.args).toEqual([basic.account, "3"]);
   });
 
+  it("revokes by its file a mandate whose asset the config no longer lists", async () => {
+    const chain = unlisted();
+    const r = await cli(["mandate", "revoke", mandateFile, ...owner(), "--yes"], chain);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(`Rule 3 on ${basic.account} is on ${OLD_ASSET}`);
+    expect(r.writes[0]?.args).toEqual([basic.account, "3"]);
+  });
+
   it("asks before revoking", async () => {
     const r = await cli(["mandate", "revoke", mandateFile, ...owner()], fakeChain([onChain()]), {
       interactive: true,
@@ -513,6 +540,27 @@ describe("check", () => {
     expect(r.out).toContain("refused: expired");
   });
 
+  it("computes the period window at the ledger after the last closed one", async () => {
+    // The whole cap was paid at a ledger that is still in the window at the last closed ledger,
+    // but leaves it in the next one, where the payment runs. The chain accepts it there.
+    const length = 17280;
+    const full = onChain({
+      period: {
+        limit: 100n * UNIT,
+        length,
+        lengthUnit: "ledger",
+        history: [{ amount: 100n * UNIT, position: AT.position + 1 - length }],
+        maxPayments: 815,
+      },
+    });
+    const r = await cli(check("--amount", "20"), fakeChain([full]));
+    expect(r.out).toContain("Result        allowed");
+    expect(r.out).toContain("100 USDC left in this period");
+
+    const show = await cli(["mandate", "show", mandateFile], fakeChain([full]));
+    expect(show.out).toContain("0 USDC spent in the current window");
+  });
+
   it("refuses an incomplete mandate, an out-of-date file and another asset", async () => {
     const incomplete = onChain({ period: null, installState: "incomplete" });
     expect((await cli(check("--amount", "1"), fakeChain([incomplete]))).out).toContain(
@@ -531,5 +579,34 @@ describe("check", () => {
     const r = await cli(check("--amount", "0.00000001"), fakeChain([onChain()]));
     expect(r.code).toBe(1);
     expect(r.err).toContain("not an amount of USDC (at most 7 decimals)");
+  });
+});
+
+describe("a mandate on an asset the config does not list", () => {
+  it("show and check say why and how to revoke it", async () => {
+    for (const args of [
+      ["mandate", "show", mandateFile],
+      ["check", mandateFile, "--to", basic.payees[0] as string, "--amount", "1"],
+    ]) {
+      const r = await cli(args, unlisted());
+      expect(r.code).toBe(1);
+      expect(r.err).toContain(`rule 3 on ${basic.account} is on ${OLD_ASSET}`);
+      expect(r.err).toContain("its amounts cannot be read");
+      expect(r.err).toContain("its agent may still be able to pay with it");
+      expect(r.err).toContain(`ambit mandate revoke ${mandateFile}`);
+    }
+  });
+
+  it("create names the rule it cannot read and signs nothing", async () => {
+    const chain = unlisted();
+    chain.state.find = async () => null;
+    const r = await cli(
+      ["mandate", "create", mandateFile, "--owner-file", ownerFile, "--yes"],
+      chain,
+    );
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("cannot be checked for another mandate of this agent");
+    expect(r.err).toContain(`--account ${basic.account} --rule 3`);
+    expect(r.writes).toEqual([]);
   });
 });

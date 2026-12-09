@@ -1,6 +1,12 @@
 import { MandateInstallError } from "@ambit/core";
 import { describe, expect, it } from "vitest";
-import { type InstallSteps, installWithRetry, MAX_RETRIES, type Sent } from "../src/install.js";
+import {
+  type InstallSteps,
+  installWithRetry,
+  MAX_RETRIES,
+  SETTLE_MS,
+  type Sent,
+} from "../src/install.js";
 
 const ok = <T>(value: T, hash = "h"): Sent<T> => ({ ok: true, hash, value });
 const temporary = (maybeApplied = false): Sent<never> => ({
@@ -97,6 +103,36 @@ describe("installWithRetry", () => {
     const { steps, sent } = fake({ addRule: [temporary(true)], findRule: [null, "7"] });
     expect(await installWithRetry(steps, 10)).toEqual({ ruleRef: "7", txHashes: ["h2"] });
     expect(sent).toEqual(["addRule", "addLimit"]);
+  });
+
+  it("goes on with a rule that landed late, though the last attempt was refused", async () => {
+    // Attempt 1 times out but lands after the lookup before attempt 2, which is then refused.
+    // The refusal is caused by the first rule, so the chain is read once nothing can land any more.
+    const { steps, sent, waits } = fake({
+      addRule: [temporary(true), refused],
+      findRule: [null, null, "7"],
+    });
+    expect(await installWithRetry(steps, 10)).toEqual({ ruleRef: "7", txHashes: ["h2"] });
+    expect(sent).toEqual(["addRule", "addRule", "addLimit"]);
+    expect(waits).toEqual([10, SETTLE_MS]);
+  });
+
+  it("reports nothing installed when no attempt landed in the end", async () => {
+    const { steps, waits } = fake({ addRule: [temporary(true), refused], findRule: [null] });
+    const err = await failure(steps);
+    expect(err).toMatchObject({ ruleRef: null, rolledBack: true });
+    expect(waits).toEqual([10, SETTLE_MS]);
+  });
+
+  it("does not claim a rollback when it cannot read whether an attempt landed", async () => {
+    const { steps, sent } = fake({
+      addRule: [temporary(true), refused],
+      findRule: [null, null, new Error("rpc down")],
+    });
+    const err = await failure(steps);
+    expect(err).toMatchObject({ ruleRef: null, rolledBack: false });
+    expect(err?.message).toContain("could not be read to check: rpc down");
+    expect(sent).toEqual(["addRule", "addRule"]);
   });
 
   it("does not send again while the chain cannot be read", async () => {

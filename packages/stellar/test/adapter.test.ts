@@ -1,5 +1,11 @@
 import { readFileSync } from "node:fs";
-import { MandateInstallError, UnsupportedAccount, UnsupportedAsset } from "@ambit/core";
+import {
+  MandateInstallError,
+  type Period,
+  periodWindow,
+  UnsupportedAccount,
+  UnsupportedAsset,
+} from "@ambit/core";
 import { Keypair, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import { type SendAsOwner, stellar, stellarAdapter } from "../src/adapter.js";
@@ -53,13 +59,10 @@ describe("readMandate", () => {
       maxPerPayment: 10n * UNIT,
       period: {
         limit: 25n * UNIT,
-        spent: 3n * UNIT,
         length: 720,
         lengthUnit: "ledger",
-        payments: 1,
+        history: [{ amount: 3n * UNIT, position: 5914026 }],
         maxPayments: 815,
-        // The payment at ledger 5914026 leaves the window 720 ledgers later.
-        resetsAt: 5914026 + 720,
       },
       validUntil: {
         position: 5931303,
@@ -72,11 +75,16 @@ describe("readMandate", () => {
     });
   });
 
-  it("does not count a payment that has left the window, though the cached total still does", async () => {
-    // 720 ledgers after the payment at 5914026, the spending limit's cached total still holds it.
+  it("keeps a payment that has left the window, for the pre-check to leave out", async () => {
+    // 720 ledgers after the payment at 5914026 the spending limit still holds it.
     const later = replayServer({ ledger: 5914026 + 720 }).server;
     const m = await adapterWith(captureConfig(), later).readMandate(account, "1");
-    expect(m?.period).toMatchObject({ spent: 0n, payments: 0, resetsAt: null });
+    expect(m?.period?.history).toEqual([{ amount: 3n * UNIT, position: 5914026 }]);
+    expect(periodWindow(m?.period as Period, 5914026 + 720)).toEqual({
+      spent: 0n,
+      payments: 0,
+      resetsAt: null,
+    });
   });
 
   it("reports a rule without the spending limit as incomplete", async () => {
@@ -135,6 +143,18 @@ describe("refusing what the adapter cannot vouch for", () => {
     expect(err).toBeInstanceOf(UnsupportedAsset);
     expect(err).toMatchObject({ ruleRef: "1", contract: capture.token });
     await expect(adapterWith(noAsset).listMandates(account)).rejects.toThrow(UnsupportedAsset);
+  });
+});
+
+describe("findMandate", () => {
+  it("finds the rule that holds a mandate hash, and nothing for another hash", async () => {
+    expect(await adapterWith().findMandate(account, "07".repeat(32))).toBe("1");
+    expect(await adapterWith().findMandate(account, "08".repeat(32))).toBeNull();
+  });
+
+  it("finds a mandate on an asset the network does not list, which readMandate refuses", async () => {
+    const noAsset = { ...captureConfig(), assets: [] };
+    expect(await adapterWith(noAsset).findMandate(account, "07".repeat(32))).toBe("1");
   });
 });
 
