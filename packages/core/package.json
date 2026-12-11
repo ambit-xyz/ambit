@@ -2,7 +2,8 @@
   "name": "@ambit/core",
   "version": "0.0.0",
   "private": true,
-  "description": "Shared types, ChainAdapter interface, network config reader, payment pre-check.",
+  "description": "Shared types, ChainAdapter and ChainModule interfaces, network config helpers, payment pre-check.",
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": {

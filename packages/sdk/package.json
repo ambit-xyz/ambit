@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "ambit.fetch(): pays x402 and MPP requests from a smart account.",
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": {

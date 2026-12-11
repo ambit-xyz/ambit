@@ -60,15 +60,9 @@ importers:
       '@ambit/core':
         specifier: workspace:*
         version: link:../core
-      '@ambit/evidence':
-        specifier: workspace:*
-        version: link:../evidence
       '@ambit/mandate':
         specifier: workspace:*
         version: link:../mandate
-      '@ambit/sdk':
-        specifier: workspace:*
-        version: link:../sdk
       '@ambit/stellar':
         specifier: workspace:*
         version: link:../stellar

@@ -15,7 +15,10 @@ export type ChainProfile = {
   pilotNetworks: readonly string[];
   /** Largest amount the chain's contracts can hold, in base units. */
   maxBaseUnits: bigint;
+  /** The account a mandate is installed on. */
   isAccount(address: string): boolean;
+  /** The asset's on-chain identifier, the contract a mandate rule is scoped to. */
+  isAsset(address: string): boolean;
   isSigner(type: string, key: string): boolean;
   isPayee(address: string): boolean;
 };

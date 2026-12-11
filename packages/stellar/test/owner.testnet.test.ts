@@ -206,6 +206,7 @@ describe("owner flow on testnet", () => {
     const revoked = await adapter().revokeMandate(account, ruleRef, signer);
     expect(revoked.txHashes).toHaveLength(1);
     await wrote();
+
     expect(await adapter().listMandates(account)).toEqual([]);
 
     const refused = await pay(ruleRef, 1n * UNIT);

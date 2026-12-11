@@ -1,3 +1,4 @@
+import type { Mandate } from "@ambit/mandate";
 import type { ChainAdapter } from "./adapter.js";
 import { type ChainId, parseChainId } from "./chain.js";
 import type { OwnerSigner } from "./signer.js";
@@ -17,6 +18,17 @@ export interface ChainModule {
   }): ChainAdapter;
   /** An owner signer from a secret in the chain's own format. */
   signerFromSecret(secret: string): OwnerSigner;
+  /**
+   * The chain's own key store, if it has a command line tool: `command` run with `args(name)`
+   * prints the secret of the identity `name`. Only the command is given, so the package needs no
+   * Node API: the app runs it.
+   */
+  readonly keyStore?: { command: string; args(name: string): string[] };
+  /**
+   * A new agent key: the signer a mandate names, and its secret in the chain's own format. Nothing
+   * is kept: the caller stores the secret.
+   */
+  generateAgentKey(): { signer: Mandate["agent"]["signer"]; secret: string };
 }
 
 /** The module for a network, by its namespace. Throws if none of `modules` serves it. */

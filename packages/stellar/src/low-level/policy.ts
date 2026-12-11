@@ -10,7 +10,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import type { StellarNetworkConfig } from "../network.js";
-import { ChainReadError, type ReadOptions, type Rpc } from "./rpc.js";
+import { ChainReadError, type ReadOptions, type Rpc, rpcServer } from "./rpc.js";
 import { addr, i128, native, struct, toHex, u32 } from "./scval.js";
 
 export const sha256Hex = (data: Buffer): string => hash(data).toString("hex");
@@ -58,7 +58,7 @@ export const deployPolicy = async (opts: {
   source: Keypair;
   wasm: Buffer;
 }): Promise<PolicyDeployment> => {
-  const server = new rpc.Server(required(opts.config.rpcUrl, "rpcUrl", opts.network));
+  const server = rpcServer(opts.config, opts.network);
   const wasmHash = sha256Hex(opts.wasm);
 
   const upload = await send(

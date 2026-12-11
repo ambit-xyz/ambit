@@ -29,24 +29,32 @@ export class CliError extends Error {
   }
 }
 
-const stellarKeysShow = (name: string) =>
-  new Promise<string>((resolve, reject) => {
-    execFile("stellar", ["keys", "show", name], { encoding: "utf8" }, (error, stdout, stderr) => {
-      if (!error) return resolve(stdout.trim());
-      const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
-      reject(
-        new CliError(
-          missing
-            ? "the stellar CLI is not installed: install it, or pass --owner-file"
-            : `stellar keys show ${name} failed: ${stderr.trim() || "no output"}`,
-        ),
-      );
+/** Reads a named identity's secret with the chain's own key store command. */
+const keyStoreReader =
+  ({ command, args }: NonNullable<ChainModule["keyStore"]>) =>
+  (name: string) =>
+    new Promise<string>((resolve, reject) => {
+      execFile(command, args(name), { encoding: "utf8" }, (error, stdout, stderr) => {
+        if (!error) return resolve(stdout.trim());
+        const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
+        reject(
+          new CliError(
+            missing
+              ? `the ${command} CLI is not installed: install it, or pass --owner-file`
+              : `${[command, ...args(name)].join(" ")} failed: ${stderr.trim() || "no output"}`,
+          ),
+        );
+      });
     });
-  });
+
+/** The chain packages this CLI is built with. A new chain adds one entry. */
+const MODULES: readonly ChainModule[] = [stellarChain];
 
 export const nodeDeps = (): Deps => ({
-  modules: [stellarChain],
-  identities: { stellar: stellarKeysShow },
+  modules: MODULES,
+  identities: Object.fromEntries(
+    MODULES.flatMap((m) => (m.keyStore ? [[m.namespace, keyStoreReader(m.keyStore)]] : [])),
+  ),
   out: (text) => process.stdout.write(`${text}\n`),
   err: (text) => process.stderr.write(`${text}\n`),
   interactive: Boolean(process.stdin.isTTY && process.stdout.isTTY),

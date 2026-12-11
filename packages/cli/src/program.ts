@@ -1,12 +1,23 @@
 import { Command, CommanderError, Option } from "commander";
+import { agentKeygen } from "./agent.js";
 import { checkPayment, RefusedPayment } from "./check.js";
 import { CliError, type Deps } from "./io.js";
-import { createMandate, exportMandate, revokeMandate, showMandate } from "./mandate.js";
+import {
+  createMandate,
+  exportMandate,
+  listMandates,
+  pruneMandates,
+  revokeMandate,
+  showMandate,
+} from "./mandate.js";
 
 const network = (cmd: Command) =>
   cmd
     .option("--network <id>", "CAIP-2 network ID, such as stellar:testnet (default: the mandate's)")
-    .option("--config <path>", "network config file (default: config/networks.json)")
+    .option(
+      "--config <path>",
+      "network config file (default: config/networks.json of the Ambit repository the CLI runs from, not of the current folder)",
+    )
     .option("--rpc-url <url>", "RPC endpoint to use instead of the config's");
 
 const rule = (cmd: Command) =>
@@ -19,7 +30,7 @@ const signing = (cmd: Command) =>
     .addOption(
       new Option(
         "--owner <name>",
-        "owner identity in the chain's key store (stellar keys)",
+        "owner identity in the chain's key store (on Stellar: stellar keys)",
       ).conflicts("ownerFile"),
     )
     .option("--owner-file <path>", "file holding the owner's secret key")
@@ -36,7 +47,7 @@ export const run = async (argv: string[], deps: Deps): Promise<number> => {
     });
   const mandate = program
     .command("mandate")
-    .description("create, show, revoke and export mandates");
+    .description("create, show, list, revoke, prune and export mandates");
 
   signing(
     network(
@@ -58,6 +69,27 @@ export const run = async (argv: string[], deps: Deps): Promise<number> => {
     ),
   ).action((file: string | undefined, opts) => showMandate(file, opts, deps));
 
+  network(
+    mandate
+      .command("list")
+      .description("list the mandates on an account, as the chain holds them")
+      .argument("[file]", "a mandate JSON, for its network and account"),
+  )
+    .option("--account <address>", "the account, when no mandate file is given")
+    .option("--expired", "only the mandates that have expired")
+    .action((file: string | undefined, opts) => listMandates(file, opts, deps));
+
+  signing(
+    network(
+      mandate
+        .command("prune")
+        .description(
+          "remove the expired mandates of an account, and any left without its period cap, signed by the owner",
+        )
+        .argument("[file]", "a mandate JSON, for its network and account"),
+    ).option("--account <address>", "the account, when no mandate file is given"),
+  ).action((file: string | undefined, opts) => pruneMandates(file, opts, deps));
+
   signing(
     rule(
       network(
@@ -77,6 +109,17 @@ export const run = async (argv: string[], deps: Deps): Promise<number> => {
       .requiredOption("--ap2", "as an AP2 Intent Mandate (a field mapping, not a credential)")
       .option("--out <path>", "file to write (default: print it)"),
   ).action((file: string, opts) => exportMandate(file, opts, deps));
+
+  program
+    .command("agent")
+    .description("agent keys")
+    .command("keygen")
+    .description(
+      "make a new agent key: the secret goes to a file, the public key is printed for the mandate",
+    )
+    .requiredOption("--network <id>", "CAIP-2 network ID, such as stellar:testnet")
+    .requiredOption("--out <path>", "file to write the secret to; it must not exist")
+    .action((opts) => agentKeygen(opts, deps));
 
   rule(
     network(

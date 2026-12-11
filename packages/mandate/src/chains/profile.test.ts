@@ -34,6 +34,8 @@ describe("Stellar profile", () => {
   it("accepts a C-address as account and asset contract only", () => {
     expect(stellarProfile.isAccount(CONTRACT)).toBe(true);
     expect(stellarProfile.isAccount(ACCOUNT)).toBe(false);
+    expect(stellarProfile.isAsset(CONTRACT)).toBe(true);
+    expect(stellarProfile.isAsset(ACCOUNT)).toBe(false);
   });
 
   it("accepts an ed25519 G-address as signer only", () => {

@@ -57,6 +57,16 @@ export type RpcOptions = {
   pollMs?: number;
 };
 
+/**
+ * The RPC server for a network: `rpcUrl` if given, otherwise the config's. Over HTTPS only. One
+ * per adapter, shared by its reads and writes.
+ */
+export const rpcServer = (
+  config: StellarNetworkConfig,
+  network: ChainId,
+  rpcUrl?: string,
+): rpc.Server => new rpc.Server(rpcUrl ?? required(config.rpcUrl, "rpcUrl", network));
+
 export class ChainReadError extends Error {
   constructor(
     message: string,
@@ -117,8 +127,7 @@ export const createRpc = (
   network: ChainId,
   opts: RpcOptions = {},
 ): Rpc => {
-  const server =
-    opts.server ?? new rpc.Server(opts.rpcUrl ?? required(config.rpcUrl, "rpcUrl", network));
+  const server = opts.server ?? rpcServer(config, network, opts.rpcUrl);
   const catchUpMs = opts.catchUpMs ?? 30_000;
   const pollMs = opts.pollMs ?? 1_000;
 

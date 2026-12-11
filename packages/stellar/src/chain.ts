@@ -18,4 +18,14 @@ export const stellarChain: ChainModule = {
   createAdapter: ({ network, entry, rpcUrl }) =>
     stellar({ network, config: stellarConfig(entry), ...(rpcUrl ? { rpcUrl } : {}) }),
   signerFromSecret: keypairSigner,
+  // The stellar CLI keeps named identities: `stellar keys show <name>` prints the secret.
+  keyStore: { command: "stellar", args: (name) => ["keys", "show", name] },
+  // From the platform's secure random source (Web Crypto), through the SDK.
+  generateAgentKey: () => {
+    const keypair = Keypair.random();
+    return {
+      signer: { type: "ed25519", publicKey: keypair.publicKey() },
+      secret: keypair.secret(),
+    };
+  },
 };

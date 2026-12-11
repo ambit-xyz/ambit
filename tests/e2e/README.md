@@ -31,20 +31,20 @@ signs; a separate submitter account pays the fees, as a facilitator would.
 
 ## Cases
 
-| File                       | Rule                                                 | Refused with                                            |
-| -------------------------- | ---------------------------------------------------- | ------------------------------------------------------- |
-| `payee.e2e.test.ts`        | Payee list. The stranger holds a trustline           | 9006 `payeeNotAllowed`                                  |
-| `amount.e2e.test.ts`       | Cap per payment: the cap passes, one base unit more  | 9008 `amountAboveCap`                                   |
-| `period.e2e.test.ts`       | Period cap, then paying again once the window passes | 3221 `periodCapReached`                                 |
-| `quiet-period.e2e.test.ts` | After a quiet window: the pre-check and chain agree  | (allowed)                                               |
-| `expiry.e2e.test.ts`       | End date: a mandate valid for two minutes            | 3002 `ruleNotApplicable`                                |
-| `revoke.e2e.test.ts`       | Revoked by the owner through the adapter             | 3000 `ruleNotFound`                                     |
-| `functions.e2e.test.ts`    | `approve`, `burn`, `transfer_from` with an allowance | 9003 `functionNotAllowed`                               |
-| `rules.e2e.test.ts`        | The agent adding, widening or removing rules         | 3002 `ruleNotApplicable`                                |
-| `asset.e2e.test.ts`        | A second token the account holds                     | 3002 `ruleNotApplicable`                                |
-| `signer.e2e.test.ts`       | An empty signer map; a signature by another key      | 9011 `noSigner`; host `crypto` `badSignature`           |
-| `token.e2e.test.ts`        | Balance too low; payee without trustline or account  | asset 10 `insufficientBalance`; 13 `payeeCannotReceive` |
-| `cli.e2e.test.ts`          | The built `ambit` binary: create, check, revoke      | (smoke run)                                             |
+| File                       | Rule                                                                 | Refused with                                            |
+| -------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------- |
+| `payee.e2e.test.ts`        | Payee list. The stranger holds a trustline                           | 9006 `payeeNotAllowed`                                  |
+| `amount.e2e.test.ts`       | Cap per payment: the cap passes, one base unit more                  | 9008 `amountAboveCap`                                   |
+| `period.e2e.test.ts`       | Period cap, then paying again once the window passes                 | 3221 `periodCapReached`                                 |
+| `quiet-period.e2e.test.ts` | After a quiet window: the pre-check and chain agree                  | (allowed)                                               |
+| `expiry.e2e.test.ts`       | End date: a mandate valid for two minutes                            | 3002 `ruleNotApplicable`                                |
+| `revoke.e2e.test.ts`       | Revoked by the owner through the adapter                             | 3000 `ruleNotFound`                                     |
+| `functions.e2e.test.ts`    | `approve`, `burn`, `transfer_from` with an allowance                 | 9003 `functionNotAllowed`                               |
+| `rules.e2e.test.ts`        | The agent adding, widening or removing rules                         | 3002 `ruleNotApplicable`                                |
+| `asset.e2e.test.ts`        | A second token the account holds                                     | 3002 `ruleNotApplicable`                                |
+| `signer.e2e.test.ts`       | An empty signer map; a signature by another key                      | 9011 `noSigner`; host `crypto` `badSignature`           |
+| `token.e2e.test.ts`        | Balance too low; payee without trustline or account                  | asset 10 `insufficientBalance`; 13 `payeeCannotReceive` |
+| `cli.e2e.test.ts`          | The built `ambit` binary: keygen, create, check, list, prune, revoke | (smoke run)                                             |
 
 A refusal by the asset contract happens before the account is asked to authorize, and a signature
 by another key never verifies, so those are checked in simulation only (`simulatedRefusal`).

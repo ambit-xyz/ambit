@@ -1,27 +1,28 @@
 # @ambit/core
 
-Shared types, the `ChainAdapter` interface and the network config reader. No chain SDK and no
-file or network access, so it runs in the browser and in Node. A chain package implements the
-interface; the CLI, SDK and dashboard only talk to it through these types.
+Shared types, the `ChainAdapter` and `ChainModule` interfaces, helpers for the parsed network
+config and the payment pre-check. No chain SDK and no file or network access, so it runs in the
+browser and in Node: the caller reads the config file. A chain package implements the interfaces;
+the CLI, SDK and dashboard only talk to it through these types.
 
-| Export                                            | What it is                                                                                               |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `ChainId`, `parseChainId(id)`                     | A CAIP-2 chain ID such as `stellar:testnet`, split into namespace and reference                          |
-| `networkEntry(all, chain)`                        | One network's entry of the parsed `config/networks.json`                                                 |
-| `networkAssets(entry)`                            | The assets a network supports, in the form the mandate validator takes                                   |
-| `required(value, field, chain)`                   | The value, or an error naming the field that is not set in the config                                    |
-| `NETWORKS_FILE`, `isObject(v)`                    | The config file's name for error messages; the plain-object test the config readers share                |
-| `ChainAdapter`, `ChainPosition`, `ChainError`     | What a chain package implements: current position, compile, install, revoke, read mandates, map refusals |
-| `ChainModule`, `chainModuleFor(modules, network)` | One object per chain package; an app picks one by the network's namespace                                |
-| `OwnerSigner`                                     | Signs for the owner, asynchronously; the key stays with the caller                                       |
-| `OnChainMandate`, `InstallState`                  | A mandate as the chain enforces it, in plain types                                                       |
-| `Period`, `periodWindow(period, position)`        | The period cap with every payment the chain holds; the window a payment at a position sees               |
-| `RefusalReason`, `Refusal`, `explainRefusal`      | Why the chain refused a payment, with the errors behind it; one plain sentence, raw errors if unknown    |
-| `preCheck`, `explainCheck`, `Remaining`           | Would the chain accept a payment, why not, and what is left; one plain sentence for it                   |
-| `isExpiredAt(m, position)`                        | Whether a mandate has ended for a payment at a position; the end position itself is still valid          |
-| `findDuplicateAgent(mandates, agent, asset, pos)` | A mandate that still lets the agent pay in the asset, which blocks installing another                    |
-| `UnsupportedAccount`, `UnsupportedAsset`          | Errors an adapter throws for account code or an asset it cannot read                                     |
-| `InstallResult`, `MandateInstallError`            | What an install left on the chain; the error when it could not install the whole mandate                 |
+| Export                                            | What it is                                                                                                                                                                    |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ChainId`, `parseChainId(id)`                     | A CAIP-2 chain ID such as `stellar:testnet`, split into namespace and reference                                                                                               |
+| `networkEntry(all, chain)`                        | One network's entry of the parsed `config/networks.json`                                                                                                                      |
+| `networkAssets(entry)`                            | The assets a network supports, in the form the mandate validator takes                                                                                                        |
+| `required(value, field, chain)`                   | The value, or an error naming the field that is not set in the config                                                                                                         |
+| `NETWORKS_FILE`, `isObject(v)`                    | The config file's name for error messages; the plain-object test the config parsers share                                                                                     |
+| `ChainAdapter`, `ChainPosition`, `ChainError`     | What a chain package implements: current position, compile, install, revoke, read mandates, map refusals                                                                      |
+| `ChainModule`, `chainModuleFor(modules, network)` | One object per chain package, picked by the network's namespace: makes the adapter, an owner signer from a secret and new agent keys, and names the chain's key-store command |
+| `OwnerSigner`                                     | Signs for the owner, asynchronously; the key stays with the caller                                                                                                            |
+| `OnChainMandate`, `InstallState`                  | A mandate as the chain enforces it, in plain types                                                                                                                            |
+| `Period`, `periodWindow(period, position)`        | The period cap with every payment the chain holds; the window a payment at a position sees                                                                                    |
+| `RefusalReason`, `Refusal`, `explainRefusal`      | Why the chain refused a payment, with the errors behind it; one plain sentence, raw errors if unknown                                                                         |
+| `preCheck`, `explainCheck`, `Remaining`           | Would the chain accept a payment, why not, and what is left; one plain sentence for it                                                                                        |
+| `isExpiredAt(m, position)`                        | Whether a mandate has ended for a payment at a position; the end position itself is still valid                                                                               |
+| `findDuplicateAgent(mandates, agent, asset, pos)` | A mandate that still lets the agent pay in the asset, which blocks installing another                                                                                         |
+| `UnsupportedAccount`, `UnsupportedAsset`          | Errors an adapter throws for account code or an asset it cannot read                                                                                                          |
+| `InstallResult`, `MandateInstallError`            | What an install left on the chain; the error when it could not install the whole mandate                                                                                      |
 
 The caller reads `config/networks.json` and passes its parsed content, so the same code works in
 a bundled web app and in a Node program:

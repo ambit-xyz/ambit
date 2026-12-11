@@ -3,6 +3,7 @@ name = "ambit-policy"
 description = "Ambit policy: payee allow-list and cap per payment for OpenZeppelin smart accounts, transfer only."
 edition.workspace = true
 version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lib]

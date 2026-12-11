@@ -1,6 +1,7 @@
 {
   "name": "ambit-monorepo",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "packageManager": "pnpm@10.33.0",
   "engines": {
@@ -14,7 +15,7 @@
     "format": "biome check --write .",
     "dashboard:dev": "pnpm --filter @ambit/dashboard dev",
     "dashboard:build": "pnpm --filter @ambit/dashboard build",
-    "clean": "pnpm -r exec rm -rf dist *.tsbuildinfo",
+    "clean": "pnpm -r exec rm -rf dist tsconfig.tsbuildinfo",
     "deploy:account": "pnpm --filter @ambit/scripts deploy:account",
     "deploy:policy": "pnpm --filter @ambit/scripts deploy:policy",
     "test:testnet": "pnpm --filter @ambit/stellar test:testnet",

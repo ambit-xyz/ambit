@@ -78,6 +78,45 @@ export const describeOnChain = (m: OnChainMandate, at: ChainPosition, localHash?
   ]);
 };
 
+/** The end of a mandate in words: its approximate time, or its position when there is none. */
+const ends = (m: OnChainMandate) => {
+  const end = m.validUntil;
+  if (end === null) return "no end";
+  return end.approxTime
+    ? `about ${end.approxTime.replace(/\.000Z$/, "Z")}`
+    : `${end.unit} ${end.position}`;
+};
+
+/** `active`, or why the agent can no longer pay with it or pays without a period cap. */
+const stateAt = (m: OnChainMandate, position: number) =>
+  [
+    ...(isExpiredAt(m, position) ? ["expired"] : []),
+    ...(m.installState === "incomplete" ? ["incomplete"] : []),
+  ].join(", ") || "active";
+
+/** A public key shortened for a column. `show` prints it whole. */
+const short = (key: string) => (key.length > 12 ? `${key.slice(0, 5)}…${key.slice(-4)}` : key);
+
+/** Mandates as the chain holds them, one line each, as of a payment made now. */
+export const listOnChain = (mandates: readonly OnChainMandate[], at: ChainPosition) => {
+  const next = at.position + 1;
+  const rows = [
+    ["Rule", "State", "Asset", "Ends", "Agent", "Hash"],
+    ...mandates.map((m) => [
+      m.ruleRef,
+      stateAt(m, next),
+      m.asset.symbol,
+      ends(m),
+      m.agents.map(short).join(", ") || "none",
+      m.mandateHash.slice(0, 16),
+    ]),
+  ];
+  const widths = rows[0]?.map((_, i) => Math.max(...rows.map((r) => r[i]?.length ?? 0))) ?? [];
+  return rows
+    .map((r) => `  ${r.map((cell, i) => cell.padEnd(widths[i] ?? 0)).join("  ")}`.trimEnd())
+    .join("\n");
+};
+
 /**
  * The mandate in the shape of an AP2 Intent Mandate, where the fields overlap. The caps and the
  * chain details have no AP2 field and go under `ambit`. A mapping, not a signed AP2 credential.

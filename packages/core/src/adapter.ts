@@ -33,8 +33,9 @@ export interface ChainAdapter {
    */
   compile(mandate: unknown, at: ChainPosition): CompileOutcome;
   /**
-   * Installs a compiled mandate, signed and paid by `owner`. Never reports success unless the
-   * whole mandate is on the chain: on failure it throws `MandateInstallError`.
+   * Installs a compiled mandate, signed and paid by `owner`. Each call is sent once and never
+   * retried. Never reports success unless the whole mandate is on the chain: on failure it removes
+   * what it added and throws `MandateInstallError`, which says whether anything is left.
    */
   installMandate(compiled: unknown, owner: OwnerSigner): Promise<InstallResult>;
   /** Removes a mandate rule. Refuses a rule that is not a mandate. */

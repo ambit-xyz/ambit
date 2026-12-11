@@ -9,7 +9,7 @@ helpers that read and write Soroban contracts.
 | Import                     | What                                                                                              | For                              |
 | -------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------- |
 | `@ambit/stellar`           | `stellarChain`, `stellar` (the adapter), `compile`, `stellarConfig`, `keypairSigner`, their types | every package and app            |
-| `@ambit/stellar/low-level` | RPC, account and policy helpers whose signatures use SDK types                                    | `scripts/` and this package only |
+| `@ambit/stellar/low-level` | RPC, account, policy and signing helpers whose signatures use SDK types                           | `scripts/` and this package only |
 
 The main entry keeps SDK types out of its signatures, so callers work with plain data.
 
@@ -68,7 +68,12 @@ await adapter.revokeMandate("C…", ruleRef, owner); // { txHashes }
   (`{ source, code, host }`) from the diagnostic events of a simulation, or of a transaction that
   failed on the ledger.
 - `stellarChain` is the `ChainModule` for apps that pick a chain by namespace: it builds the
-  adapter from a config entry and an owner signer from a secret key.
+  adapter from a config entry and an owner signer from a secret key, makes a new agent key
+  (`generateAgentKey`, from the platform's secure random source) and names the Stellar CLI command
+  that prints a secret from its key store (`keyStore`: `stellar keys show <name>`). The package
+  runs no command itself: the app does.
+- One RPC server per adapter, from `rpcServer` in `low-level` (HTTPS only), serves its reads and
+  writes.
 - A rule is a mandate only if it lists the network's `ambit-policy`. Without the spending limit it
   reads as `installState: "incomplete"` with `period: null`.
 - `period` holds the spending limit's whole history as `{ amount, position }` (positions are
@@ -78,24 +83,37 @@ await adapter.revokeMandate("C…", ruleRef, owner); // { txHashes }
   until the next payment. `periodWindow` in `@ambit/core` computes it at the position a payment
   will run at, as the chain does: a payment at ledger L sees the entries with `ledger > L - period`.
 - Writes are signed by the owner on the Default rule, and the owner's account is the source that
-  pays the fees.
-- `installMandate` sends the two calls below. Before signing anything it checks that the compiled
-  mandate is for this network and names this config's `ambit-policy`, spending limit and ed25519
-  verifier and a listed asset, so one compiled elsewhere or with an older config cannot install a
-  rule that `listMandates` does not see. The ledger and period values are not compared. It refuses
-  up front if a rule with the mandate's name is already on the account. It retries only temporary failures (RPC timeout, expired
-  transaction, bad sequence, fee too low), at most 3 times, and reads the chain before each retry,
-  so a call that landed but timed out is not sent twice. If `add_context_rule` fails after an
-  attempt that may have landed, it waits until that attempt can no longer land (the transaction
-  timeout, 120 s), reads the chain, and goes on with the rule if it is there. If the spending limit
-  cannot be added, it removes the rule again. It never returns unless both calls are on the chain:
-  otherwise it throws `MandateInstallError`. `rolledBack` is true only when nothing of the mandate
-  is left; false when a rule without its spending limit is, or may be, on the chain.
+  pays the fees. `invoke` in `low-level` simulates the call to learn which authorizations it
+  needs, and signs only if the simulation asks for exactly one: the account's, for exactly the
+  call being sent (same contract, function and arguments, no call under it). Anything else is
+  refused before signing, and nothing is sent. The RPC's simulation is not trusted to choose what
+  is signed: a signed entry for the account is valid in any transaction until it expires (60
+  ledgers here), and the transaction signature approves every entry with the source account's
+  credentials.
+- `installMandate` sends the two calls below, each once: a call that fails is never sent again.
+  Before signing anything it checks that the compiled mandate is for this network and names this
+  config's `ambit-policy`, spending limit and ed25519 verifier and a listed asset, so one compiled
+  elsewhere or with an older config cannot install a rule that `listMandates` does not see. The
+  ledger and period values are not compared. It refuses up front if a rule with the mandate's name
+  is already on the account. When a call's outcome is unknown (the RPC did not answer, or the
+  network took the transaction and gave no result), it waits until the call can no longer land
+  (the transaction timeout, 120 s, plus 10 s) and reads the chain. A rule left without its
+  spending limit, because `add_policy` failed or because `add_context_rule` landed late, is
+  removed again. It never returns unless both calls are on the chain: otherwise it throws
+  `MandateInstallError`. `rolledBack` is true only when nothing the install sent is left; false when
+  a rule without its spending limit is, or may be, on the chain, and the message names the rule to
+  revoke.
+- A removal, by `revokeMandate` or after a failed install, is retried on a temporary failure (RPC
+  timeout, expired transaction, bad sequence, fee too low), at most 3 times, and the chain is read
+  before each retry, so a removal that landed but timed out is not sent twice.
 - `revokeMandate` removes only a rule that lists the network's `ambit-policy`, so never the
   Default rule: without it nobody could manage the account again.
 - Rule IDs only grow and the account has no call that lists rules, so `listMandates` reads the
   account's `NextId` and `Count` from its instance storage and tries every ID until it has seen
-  `Count` rules.
+  `Count` rules. It reads up to 8 IDs at a time, never more than rules are left to find, so no ID
+  past the last rule is read, then the mandates' policies 8 rules at a time. `findMandate` reads
+  the rules the same way, then the `ambit-policy` configs 8 at a time until a batch holds the
+  mandate.
 
 ## Compile a mandate
 
@@ -185,4 +203,5 @@ before the account checks it, so the chain then reports a token error rather tha
 pre-check refuses such a payee first.
 
 A refused payment fails simulation with `Error(Auth, InvalidAction)`. The policy's code
-(for example `9006`) is in the simulation's diagnostic events, read by `contractErrorCodes`.
+(for example `9006`) is in the simulation's diagnostic events, read by `chainErrors` with the
+contract that raised it.
