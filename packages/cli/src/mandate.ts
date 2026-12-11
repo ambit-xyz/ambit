@@ -1,17 +1,21 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
+  type ChainAdapter,
   type ChainId,
   chainModuleFor,
   findDuplicateAgent,
+  type InstallResult,
+  isExpiredAt,
   isObject,
+  MandateInstallError,
   networkAssets,
   networkEntry,
   type OnChainMandate,
   UnsupportedAsset,
 } from "@ambit/core";
 import { type Mandate, MESSAGES, mandateHash, validateMandate } from "@ambit/mandate";
-import { describeMandate, describeOnChain, toAp2 } from "./format.js";
+import { describeMandate, describeOnChain, listOnChain, toAp2 } from "./format.js";
 import { CliError, type Deps } from "./io.js";
 import { type OwnerOptions, ownerSigner } from "./owner.js";
 
@@ -92,6 +96,47 @@ const unlistedAsset = (e: UnsupportedAsset, network: ChainId, why: string, revok
 const ruleArgs = (network: ChainId, account: string, ruleRef: string) =>
   `--network ${network} --account ${account} --rule ${ruleRef}`;
 
+const accountArgs = (network: ChainId, account: string) =>
+  `--network ${network} --account ${account}`;
+
+const WITH_OWNER = "(with --owner or --owner-file)";
+
+/** A failed install, with what it left on the chain and how to remove that. */
+const installFailed = (e: MandateInstallError, network: ChainId, account: string) => {
+  const message = `the mandate was not installed: ${e.message}`;
+  if (e.rolledBack)
+    return new CliError(message, ["Nothing this install sent is left on the chain."]);
+  return new CliError(message, [
+    "Warning: a rule of this mandate may be on the chain without its period cap. Its agent can " +
+      "pay with no period cap until the rule is removed.",
+    ...(e.ruleRef === null
+      ? [
+          `See what is there: ambit mandate list ${accountArgs(network, account)}`,
+          `Remove it: ambit mandate prune ${accountArgs(network, account)} ${WITH_OWNER}`,
+        ]
+      : [`Remove it: ambit mandate revoke ${ruleArgs(network, account, e.ruleRef)} ${WITH_OWNER}`]),
+  ]);
+};
+
+/** Every mandate on the account. `why` says what fails when one cannot be read. */
+const mandatesOf = async (
+  adapter: ChainAdapter,
+  network: ChainId,
+  account: string,
+  why: string,
+) => {
+  try {
+    return await adapter.listMandates(account);
+  } catch (e) {
+    if (!(e instanceof UnsupportedAsset)) throw e;
+    throw unlistedAsset(e, network, why, ruleArgs(network, e.account, e.ruleRef));
+  }
+};
+
+/** Ended at `position`, or missing its period cap: what `prune` removes. */
+const prunable = (m: OnChainMandate, position: number) =>
+  isExpiredAt(m, position) || m.installState === "incomplete";
+
 export const createMandate = async (
   file: string,
   opts: NetworkOptions & Signing & { out?: string },
@@ -117,21 +162,17 @@ export const createMandate = async (
     throw new CliError(`${out} already exists with other content: choose another --out`);
   }
 
-  const same = await chain.adapter.findMandate(m.account, hash);
-  if (same !== null) {
-    throw new CliError(`this mandate is already installed as rule ${same} on ${m.account}`);
-  }
-  let onChain: OnChainMandate[];
-  try {
-    onChain = await chain.adapter.listMandates(m.account);
-  } catch (e) {
-    if (!(e instanceof UnsupportedAsset)) throw e;
-    throw unlistedAsset(
-      e,
-      chain.network,
-      "it cannot be checked for another mandate of this agent, so nothing was signed",
-      ruleArgs(chain.network, e.account, e.ruleRef),
-    );
+  // One read of the account's mandates answers both checks: this mandate is not on the chain yet,
+  // and no other active mandate is for the same agent and asset.
+  const onChain = await mandatesOf(
+    chain.adapter,
+    chain.network,
+    m.account,
+    "it cannot be checked for another mandate of this agent, so nothing was signed",
+  );
+  const same = onChain.find((x) => x.mandateHash === hash);
+  if (same) {
+    throw new CliError(`this mandate is already installed as rule ${same.ruleRef} on ${m.account}`);
   }
   // The install runs in a later position, so a mandate ending at the last closed one is over.
   const clash = findDuplicateAgent(
@@ -159,7 +200,13 @@ export const createMandate = async (
   }
   await confirm("Sign and install this mandate?", opts.yes, deps);
 
-  const result = await chain.adapter.installMandate(compiled.compiled, owner);
+  let result: InstallResult;
+  try {
+    result = await chain.adapter.installMandate(compiled.compiled, owner);
+  } catch (e) {
+    if (e instanceof MandateInstallError) throw installFailed(e, chain.network, m.account);
+    throw e;
+  }
   deps.out(`Installed as rule ${result.ruleRef} on ${m.account}.`);
   deps.out(listHashes("Transactions", result.txHashes));
   try {
@@ -245,8 +292,128 @@ export const showMandate = async (
   opts: NetworkOptions & RuleOptions,
   deps: Deps,
 ) => {
-  const { at, mandate, localHash } = await locate(file, opts, deps);
-  if (mandate) deps.out(describeOnChain(mandate, at, localHash));
+  const { chain, at, account, ruleRef, mandate, localHash } = await locate(file, opts, deps);
+  if (!mandate) return;
+  deps.out(describeOnChain(mandate, at, localHash));
+  // A payment made now runs in the next position.
+  if (isExpiredAt(mandate, at.position + 1)) {
+    deps.out("");
+    deps.out(
+      "This mandate has expired: its agent can no longer pay with it, but its rule stays on the " +
+        "account until the owner removes it.",
+    );
+    deps.out(
+      `Remove it: ambit mandate revoke ${ruleArgs(chain.network, account, ruleRef)} ${WITH_OWNER}`,
+    );
+    deps.out(
+      `Remove every expired mandate of the account: ambit mandate prune ${accountArgs(chain.network, account)} ${WITH_OWNER}`,
+    );
+  }
+};
+
+/** The account a command is about, from `--account` or the file, and its chain. */
+const accountOf = async (
+  file: string | undefined,
+  opts: NetworkOptions & { account?: string },
+  deps: Deps,
+) => {
+  if (file === undefined && opts.account === undefined) {
+    throw new CliError("pass a mandate file, or --account");
+  }
+  const local = file === undefined ? undefined : (await readMandateFile(file)).value;
+  const chain = await connect(networkOf(local, opts), opts, deps);
+  const account = opts.account ?? local?.account;
+  if (typeof account !== "string") throw new CliError("the mandate names no account");
+  return { chain, account };
+};
+
+export const listMandates = async (
+  file: string | undefined,
+  opts: NetworkOptions & { account?: string; expired?: boolean },
+  deps: Deps,
+) => {
+  const { chain, account } = await accountOf(file, opts, deps);
+  const at = await chain.adapter.currentPosition();
+  const next = at.position + 1;
+  const all = await mandatesOf(
+    chain.adapter,
+    chain.network,
+    account,
+    "the mandates cannot be listed",
+  );
+  const shown = opts.expired ? all.filter((m) => isExpiredAt(m, next)) : all;
+  const where = `on ${account} (${chain.network})`;
+  if (shown.length === 0) {
+    deps.out(`No ${opts.expired ? "expired " : ""}mandates ${where}.`);
+    return;
+  }
+  deps.out(
+    `${shown.length} ${opts.expired ? "expired " : ""}mandate${shown.length === 1 ? "" : "s"} ${where}:`,
+  );
+  deps.out(listOnChain(shown, at));
+  deps.out("");
+  deps.out(`Details of one: ambit mandate show ${ruleArgs(chain.network, account, "<rule>")}`);
+  if (shown.some((m) => prunable(m, next))) {
+    deps.out(
+      `Remove the expired and incomplete ones: ambit mandate prune ${accountArgs(chain.network, account)} ${WITH_OWNER}`,
+    );
+  }
+};
+
+/**
+ * Removes every mandate of the account that has expired or is missing its period cap, one
+ * transaction each, after one question. A removal that fails does not stop the others.
+ */
+export const pruneMandates = async (
+  file: string | undefined,
+  opts: NetworkOptions & { account?: string } & Signing,
+  deps: Deps,
+) => {
+  const { chain, account } = await accountOf(file, opts, deps);
+  const at = await chain.adapter.currentPosition();
+  const all = await mandatesOf(
+    chain.adapter,
+    chain.network,
+    account,
+    "the mandates cannot be listed, so nothing was signed",
+  );
+  const doomed = all.filter((m) => prunable(m, at.position + 1));
+  if (doomed.length === 0) {
+    deps.out(
+      `Nothing to remove: no expired or incomplete mandates on ${account} (${chain.network}).`,
+    );
+    return;
+  }
+  const owner = await ownerSigner(opts, chain.network, chain.module, deps);
+  const n = doomed.length;
+  const these = n === 1 ? "this mandate" : `these ${n} mandates`;
+  deps.out(`To remove from ${account} (${chain.network}):`);
+  deps.out(listOnChain(doomed, at));
+  deps.out("");
+  deps.out(
+    `The owner ${owner.address} signs ${n === 1 ? "the removal" : `${n} removals`} and pays the ` +
+      `network fees. The agents can no longer pay with ${these}.`,
+  );
+  await confirm(`Remove ${these}?`, opts.yes, deps);
+
+  const failed: string[] = [];
+  for (const m of doomed) {
+    try {
+      const { txHashes } = await chain.adapter.revokeMandate(account, m.ruleRef, owner);
+      deps.out(`Removed rule ${m.ruleRef}. ${listHashes("Transactions", txHashes)}`);
+    } catch (e) {
+      deps.err(`could not remove rule ${m.ruleRef}: ${(e as Error).message}`);
+      failed.push(m.ruleRef);
+    }
+  }
+  if (failed.length > 0) {
+    throw new CliError(
+      `${failed.length} of ${n} mandates were not removed: rule ${failed.join(", ")}`,
+      [
+        `Run the same command again, or remove one with: ambit mandate revoke ${ruleArgs(chain.network, account, "<rule>")} ${WITH_OWNER}`,
+      ],
+    );
+  }
 };
 
 export const revokeMandate = async (

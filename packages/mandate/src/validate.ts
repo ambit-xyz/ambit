@@ -44,7 +44,7 @@ const checkAddresses = (m: Mandate, profile: ChainProfile): MandateError[] => {
   if (!profile.isSigner(m.agent.signer.type, m.agent.signer.publicKey)) {
     errors.push(mandateError("invalidAddress", "agent.signer.publicKey"));
   }
-  if (!profile.isAccount(m.asset.contract)) {
+  if (!profile.isAsset(m.asset.contract)) {
     errors.push(mandateError("invalidAddress", "asset.contract"));
   }
   m.payees.forEach((payee, i) => {

@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "The ambit command line tool.",
+  "license": "Apache-2.0",
   "type": "module",
   "bin": {
     "ambit": "./dist/index.js"
@@ -15,9 +16,7 @@
   },
   "dependencies": {
     "@ambit/core": "workspace:*",
-    "@ambit/evidence": "workspace:*",
     "@ambit/mandate": "workspace:*",
-    "@ambit/sdk": "workspace:*",
     "@ambit/stellar": "workspace:*",
     "commander": "15.1.0"
   }

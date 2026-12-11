@@ -10,7 +10,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import type { StellarNetworkConfig } from "../network.js";
-import { ChainReadError, type ReadOptions, type Rpc } from "./rpc.js";
+import { ChainReadError, type ReadOptions, type Rpc, rpcServer } from "./rpc.js";
 import { native, toHex, u32 } from "./scval.js";
 
 /** OpenZeppelin `Signer::External(verifier, key_data)` for an ed25519 key. */
@@ -20,11 +20,6 @@ export const ed25519ExternalSigner = (verifier: string, publicKey: string): xdr.
     new Address(verifier).toScVal(),
     xdr.ScVal.scvBytes(Buffer.from(StrKey.decodeEd25519PublicKey(publicKey))),
   ]);
-
-const server = (net: StellarNetworkConfig, name: ChainId) =>
-  new rpc.Server(required(net.rpcUrl, "rpcUrl", name), {
-    allowHttp: false,
-  });
 
 export type DeployResult = { account: string; txHash: string; ledger: number };
 
@@ -40,7 +35,7 @@ export const deployAccount = async (opts: {
   salt?: Buffer;
 }): Promise<DeployResult> => {
   const { network, config } = opts;
-  const rpcServer = server(config, network);
+  const server = rpcServer(config, network);
   const wasmHash = required(config.accountWasmHash, "accountWasmHash", network);
   const verifier = required(config.verifiers.ed25519, "verifiers.ed25519", network);
 
@@ -54,7 +49,7 @@ export const deployAccount = async (opts: {
     ],
   });
 
-  const sourceAccount = await rpcServer.getAccount(opts.source.publicKey());
+  const sourceAccount = await server.getAccount(opts.source.publicKey());
   const tx = new TransactionBuilder(sourceAccount, {
     fee: BASE_FEE,
     networkPassphrase: config.networkPassphrase,
@@ -63,13 +58,13 @@ export const deployAccount = async (opts: {
     .setTimeout(120)
     .build();
 
-  const prepared = await rpcServer.prepareTransaction(tx);
+  const prepared = await server.prepareTransaction(tx);
   prepared.sign(opts.source);
-  const sent = await rpcServer.sendTransaction(prepared);
+  const sent = await server.sendTransaction(prepared);
   if (sent.status === "ERROR") {
     throw new Error(`deploy rejected: ${sent.errorResult?.toXDR("base64") ?? "no result"}`);
   }
-  const final = await rpcServer.pollTransaction(sent.hash, { attempts: 30 });
+  const final = await server.pollTransaction(sent.hash, { attempts: 30 });
   if (final.status !== rpc.Api.GetTransactionStatus.SUCCESS) {
     throw new Error(`deploy failed: ${final.status} (${sent.hash})`);
   }

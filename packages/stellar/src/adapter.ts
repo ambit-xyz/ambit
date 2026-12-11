@@ -11,16 +11,17 @@ import {
 } from "@ambit/core";
 import { xdr } from "@stellar/stellar-sdk";
 import { type CompiledMandate, type CompileResult, compile, LEDGER_SECONDS } from "./compile.js";
-import { installWithRetry, retrying, type Sent } from "./install.js";
+import { install, type RemoveSteps, removeRule, type Sent } from "./install.js";
 import { type ContextRule, getContextRule, instanceU32 } from "./low-level/account.js";
-import { type InvokeResult, invoke } from "./low-level/auth.js";
+import { type InvokeResult, type InvokeServer, invoke } from "./low-level/auth.js";
 import {
+  type AmbitConfig,
   ambitParams,
   getAmbitConfig,
   getSpendingLimitData,
   spendingLimitParams,
 } from "./low-level/policy.js";
-import { ChainReadError, createRpc, type Ledger, type Rpc } from "./low-level/rpc.js";
+import { ChainReadError, createRpc, type Ledger, type Rpc, rpcServer } from "./low-level/rpc.js";
 import { addr, sym, u32 } from "./low-level/scval.js";
 import type { StellarNetworkConfig } from "./network.js";
 import { toPeriod } from "./window.js";
@@ -87,9 +88,10 @@ export type SendAsOwner = (
 
 /** What the package's tests replace. Not exported from the package. */
 export type AdapterInternals = {
-  rpcUrl?: string;
+  /** The server writes go through. `stellar` passes the one its reads use. */
+  server?: InvokeServer;
   send?: SendAsOwner;
-  /** Base delay between retries; the n-th retry waits n times this. */
+  /** Base delay between attempts to remove a rule; the n-th retry waits n times this. */
   retryDelayMs?: number;
   wait?: (ms: number) => Promise<void>;
 };
@@ -100,16 +102,75 @@ type MandateRule = ContextRule & { contextType: { kind: "CallContract"; contract
 const RETRY_DELAY_MS = 3000;
 const DEFAULT_RULE = 0;
 
+/** At most this many reads at once, so an account with many rules does not flood the RPC. */
+const READ_BATCH = 8;
+
 /** The Stellar `ChainAdapter`. Writes are signed and paid by the owner signer passed to them. */
 export const stellar = (opts: StellarAdapterOptions): ChainAdapter => {
-  const rpc = createRpc(opts.config, opts.network, opts.rpcUrl ? { rpcUrl: opts.rpcUrl } : {});
-  return stellarAdapter(opts.network, opts.config, rpc, opts.rpcUrl ? { rpcUrl: opts.rpcUrl } : {});
+  // One server for the adapter's reads and writes.
+  const server = rpcServer(opts.config, opts.network, opts.rpcUrl);
+  const rpc = createRpc(opts.config, opts.network, { server });
+  return stellarAdapter(opts.network, opts.config, rpc, { server });
 };
 
 const sent = <T>(res: InvokeResult, value: (returned: unknown) => T): Sent<T> =>
   res.ok
     ? { ok: true, hash: res.hash, value: value(res.returnValue) }
-    : { ok: false, error: res.error, transient: res.transient, maybeApplied: res.maybeApplied };
+    : {
+        ok: false,
+        error: res.error,
+        transient: res.transient,
+        maybeApplied: res.maybeApplied,
+        ...(res.hash ? { hash: res.hash } : {}),
+      };
+
+/**
+ * `read` for each item, at most `READ_BATCH` at once, results in order. Stops after the batch in
+ * which `done` first holds. The first failure in order is thrown.
+ */
+const inBatches = async <T, R>(
+  items: readonly T[],
+  read: (item: T) => Promise<R>,
+  done: (results: R[]) => boolean = () => false,
+): Promise<R[]> => {
+  const results: R[] = [];
+  for (let i = 0; i < items.length && !done(results); i += READ_BATCH) {
+    for (const outcome of await Promise.allSettled(items.slice(i, i + READ_BATCH).map(read))) {
+      if (outcome.status === "rejected") throw outcome.reason;
+      results.push(outcome.value);
+    }
+  }
+  return results;
+};
+
+/** The arguments of `add_context_rule` for a compiled mandate: the rule with ambit-policy. */
+const addRuleArgs = (c: CompiledMandate): xdr.ScVal[] => {
+  const [ambitPolicy] = c.rule.policies as [string];
+  return [
+    xdr.ScVal.scvVec([sym("CallContract"), addr(c.rule.contextType.contract)]),
+    xdr.ScVal.scvString(c.rule.name),
+    u32(c.rule.validUntil),
+    xdr.ScVal.scvVec(
+      c.rule.signers.map((s) =>
+        xdr.ScVal.scvVec([
+          sym("External"),
+          addr(s.verifier),
+          xdr.ScVal.scvBytes(Buffer.from(s.publicKey)),
+        ]),
+      ),
+    ),
+    xdr.ScVal.scvMap([
+      new xdr.ScMapEntry({
+        key: addr(ambitPolicy),
+        val: ambitParams({
+          mandateHash: Buffer.from(c.ambitPolicyParams.mandateHash),
+          maxPerPayment: c.ambitPolicyParams.maxPerPayment,
+          payees: c.ambitPolicyParams.payees,
+        }),
+      }),
+    ]),
+  ];
+};
 
 /** `stellar` over a given RPC. Not exported from the package: tests pass a fake server. */
 export const stellarAdapter = (
@@ -124,12 +185,14 @@ export const stellarAdapter = (
   const field = <T>(value: T | null, name: string) => required(value, name, network);
   const wait = internals.wait ?? ((ms) => new Promise<void>((done) => setTimeout(done, ms)));
   const retryDelayMs = internals.retryDelayMs ?? RETRY_DELAY_MS;
+  const server = internals.server ? { server: internals.server } : {};
   const send: SendAsOwner =
     internals.send ??
     ((owner, account, fn, args) =>
       invoke({
         network,
-        config: internals.rpcUrl ? { ...config, rpcUrl: internals.rpcUrl } : config,
+        config,
+        ...server,
         source: owner,
         contract: account,
         fn,
@@ -172,9 +235,15 @@ export const stellarAdapter = (
     const latest = await rpc.latestLedger();
     const read = { minLedger: Math.max(latest.sequence, instance.ledger) };
     const rules: ContextRule[] = [];
-    for (let id = 0; id < nextId && rules.length < count; id++) {
-      const rule = await getContextRule(rpc, account, id, read);
-      if (rule) rules.push(rule);
+    // A few IDs at a time, never more than rules are left to find: an ID holds at most one rule,
+    // so no ID past the last rule is read.
+    for (let id = 0; id < nextId && rules.length < count; ) {
+      const size = Math.min(READ_BATCH, count - rules.length, nextId - id);
+      const ids = Array.from({ length: size }, (_, i) => id + i);
+      for (const rule of await Promise.all(ids.map((i) => getContextRule(rpc, account, i, read)))) {
+        if (rule) rules.push(rule);
+      }
+      id += size;
     }
     if (rules.length !== count) {
       throw new ChainReadError(
@@ -188,6 +257,34 @@ export const stellarAdapter = (
     const latest = await rpc.latestLedger();
     return getContextRule(rpc, account, Number(ruleRef), { minLedger: latest.sequence });
   };
+
+  /**
+   * Checks that the rule can be removed, or throws. Only a rule that carries ambit-policy is
+   * removed, so the Default rule never is: without a valid rule covering the account itself, the
+   * account is locked for good.
+   */
+  const removable = async (account: string, ruleRef: string) => {
+    const id = Number(ruleRef);
+    if (!Number.isInteger(id) || id < 0) throw new TypeError(`not a rule ID: ${ruleRef}`);
+    await accountInstance(account);
+    const rule = await ruleOf(account, ruleRef);
+    if (!rule) throw new Error(`rule ${ruleRef} is not on ${account}`);
+    const ambitPolicy = field(config.policies.ambitPolicy, "policies.ambitPolicy");
+    if (id === DEFAULT_RULE || !rule.policies.includes(ambitPolicy)) {
+      throw new Error(`rule ${ruleRef} is not a mandate: refusing to remove it`);
+    }
+  };
+
+  /** Removing a rule of `account`, signed and paid by `owner`. */
+  const removeSteps = (owner: OwnerSigner, account: string): RemoveSteps => ({
+    removeRule: async (ruleRef) =>
+      sent(
+        await send(owner, account, "remove_context_rule", [u32(Number(ruleRef))]),
+        () => undefined,
+      ),
+    ruleExists: async (ruleRef) => (await ruleOf(account, ruleRef)) !== null,
+    wait,
+  });
 
   /**
    * A compiled mandate made for this network with its current contracts, or a throw naming what
@@ -305,14 +402,19 @@ export const stellarAdapter = (
     async findMandate(account, mandateHash) {
       const ambitPolicy = field(config.policies.ambitPolicy, "policies.ambitPolicy");
       const { rules, latest } = await rulesOf(account);
-      for (const rule of rules.filter(isMandateRule)) {
-        const ambit = await getAmbitConfig(rpc, account, rule.id, {
-          minLedger: latest.sequence,
-          policy: ambitPolicy,
-        });
-        if (ambit?.mandateHash === mandateHash) return String(rule.id);
-      }
-      return null;
+      const candidates = rules.filter(isMandateRule);
+      const matches = (ambit: AmbitConfig | null) => ambit?.mandateHash === mandateHash;
+      const configs = await inBatches(
+        candidates,
+        (rule) =>
+          getAmbitConfig(rpc, account, rule.id, {
+            minLedger: latest.sequence,
+            policy: ambitPolicy,
+          }),
+        (found) => found.some(matches),
+      );
+      const rule = candidates[configs.findIndex(matches)];
+      return rule ? String(rule.id) : null;
     },
 
     async readMandate(account, ruleRef) {
@@ -326,48 +428,19 @@ export const stellarAdapter = (
 
     async listMandates(account) {
       const { rules, latest } = await rulesOf(account);
-      const mandates: OnChainMandate[] = [];
-      for (const rule of rules) {
-        const mandate = await toMandate(account, rule, latest);
-        if (mandate) mandates.push(mandate);
-      }
-      return mandates;
+      const mandates = await inBatches(rules, (rule) => toMandate(account, rule, latest));
+      return mandates.filter((m) => m !== null);
     },
 
     async installMandate(compiled, owner) {
       const c = installable(compiled);
       const { account } = c;
       await accountInstance(account);
-      const [ambitPolicy] = c.rule.policies as [string];
-      const ruleArgs = [
-        xdr.ScVal.scvVec([sym("CallContract"), addr(c.rule.contextType.contract)]),
-        xdr.ScVal.scvString(c.rule.name),
-        u32(c.rule.validUntil),
-        xdr.ScVal.scvVec(
-          c.rule.signers.map((s) =>
-            xdr.ScVal.scvVec([
-              sym("External"),
-              addr(s.verifier),
-              xdr.ScVal.scvBytes(Buffer.from(s.publicKey)),
-            ]),
-          ),
-        ),
-        xdr.ScVal.scvMap([
-          new xdr.ScMapEntry({
-            key: addr(ambitPolicy),
-            val: ambitParams({
-              mandateHash: Buffer.from(c.ambitPolicyParams.mandateHash),
-              maxPerPayment: c.ambitPolicyParams.maxPerPayment,
-              payees: c.ambitPolicyParams.payees,
-            }),
-          }),
-        ]),
-      ];
       const { spendingLimit, periodLedgers } = c.spendingLimitParams;
-      return installWithRetry(
+      return install(
         {
           addRule: async () =>
-            sent(await send(owner, account, "add_context_rule", ruleArgs), (r) =>
+            sent(await send(owner, account, "add_context_rule", addRuleArgs(c)), (r) =>
               String((r as { id: number }).id),
             ),
           // The rule name carries the mandate hash, so it finds this mandate's rule.
@@ -386,37 +459,15 @@ export const stellarAdapter = (
             ),
           hasLimit: async (ruleRef) =>
             (await ruleOf(account, ruleRef))?.policies.includes(c.spendingLimitPolicy) ?? false,
-          removeRule: async (ruleRef) =>
-            sent(
-              await send(owner, account, "remove_context_rule", [u32(Number(ruleRef))]),
-              () => undefined,
-            ),
-          ruleExists: async (ruleRef) => (await ruleOf(account, ruleRef)) !== null,
-          wait,
+          ...removeSteps(owner, account),
         },
         retryDelayMs,
       );
     },
 
     async revokeMandate(account, ruleRef, owner) {
-      const id = Number(ruleRef);
-      if (!Number.isInteger(id) || id < 0) throw new TypeError(`not a rule ID: ${ruleRef}`);
-      await accountInstance(account);
-      const rule = await ruleOf(account, ruleRef);
-      if (!rule) throw new Error(`rule ${ruleRef} is not on ${account}`);
-      // Only a rule that carries ambit-policy is removed, so the Default rule never is: without a
-      // valid rule covering the account itself, the account is locked for good.
-      const ambitPolicy = field(config.policies.ambitPolicy, "policies.ambitPolicy");
-      if (id === DEFAULT_RULE || !rule.policies.includes(ambitPolicy)) {
-        throw new Error(`rule ${ruleRef} is not a mandate: refusing to remove it`);
-      }
-      const removed = await retrying(
-        async () =>
-          sent(await send(owner, account, "remove_context_rule", [u32(id)]), () => undefined),
-        async () => ((await ruleOf(account, ruleRef)) === null ? undefined : null),
-        wait,
-        retryDelayMs,
-      );
+      await removable(account, ruleRef);
+      const removed = await removeRule(removeSteps(owner, account), ruleRef, retryDelayMs);
       if (!removed.ok) throw new Error(`remove_context_rule failed: ${removed.error}`);
       return { txHashes: removed.hash ? [removed.hash] : [] };
     },

@@ -16,12 +16,6 @@
     },
     {
       "path": "../stellar"
-    },
-    {
-      "path": "../sdk"
-    },
-    {
-      "path": "../evidence"
     }
   ]
 }

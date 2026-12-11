@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Mandate schema, validator, error codes and canonical hash. No network code, runs in browser and Node.",
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": {

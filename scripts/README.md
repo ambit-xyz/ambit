@@ -63,7 +63,8 @@ none prints the candidates. With no argument, the script lists every fixture.
   "not set".
 - A relative file path is taken from the repo root.
 - Bytes print as hex and stroop amounts as decimal strings (20 USDC is `"200000000"`).
-- The mandate package is rebuilt first, so the output reflects the current source.
+- The script and the packages it uses (`mandate`, `core`, `stellar`) are rebuilt first, so the
+  output reflects the current source.
 
 ## Compile vectors
 

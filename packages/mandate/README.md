@@ -48,8 +48,8 @@ of December. More examples: `tests/fixtures/mandates/valid/`.
   built in.
 - Amounts are decimal strings, never JSON numbers, with at most the asset's decimals and at most
   the profile's largest amount. Stellar: at most `i128::MAX` base units.
-- Addresses are checked by the profile. Stellar: `account` and `asset.contract` are C-addresses,
-  the agent key is an ed25519 G-address.
+- Addresses are checked by the profile (`isAccount`, `isAsset`, `isSigner`, `isPayee`). Stellar:
+  `account` and `asset.contract` are C-addresses, the agent key is an ed25519 G-address.
 - Unknown fields are an error, so a typo cannot silently drop a limit.
 - `payees`: 1 to 20 unique addresses, not the account itself. Stellar: G- or C-addresses.
 - `validUntil` is after now and after `validFrom`, and at most 366 days ahead. One date error is

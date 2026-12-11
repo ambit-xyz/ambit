@@ -14,7 +14,10 @@ export {
 } from "./account.js";
 export {
   type AccountSigner,
+  type ContractCall,
+  entryToSign,
   type InvokeResult,
+  type InvokeServer,
   invoke,
   type Signing,
   signAccountEntry,
@@ -43,6 +46,7 @@ export {
   type Rpc,
   type RpcOptions,
   type RpcServer,
+  rpcServer,
   type ViewResult,
 } from "./rpc.js";
 export { addr, i128, native, struct, sym, toHex, u32 } from "./scval.js";

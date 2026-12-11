@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Everything that knows Stellar: mandate compiler, network config, low-level RPC and signing helpers.",
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": {

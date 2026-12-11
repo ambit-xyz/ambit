@@ -110,6 +110,14 @@ describe("listMandates", () => {
     expect(mandates.map((m) => m.ruleRef)).toEqual(["1", "3"]);
   });
 
+  it("reads every rule ID up to the last rule and none past it", async () => {
+    // Three rules below ID 4, one ID removed: IDs 0 to 2 at once, then the one still missing.
+    const { server, calls } = replayServer();
+    await adapterWith(captureConfig(), server).listMandates(account);
+    const ruleReads = calls.filter((c) => c.fn === "get_context_rule").map((c) => c.args[0]);
+    expect(ruleReads).toEqual([0, 1, 2, 3]);
+  });
+
   it("stops once it has seen as many rules as the account reports", async () => {
     const { server, calls } = replayServer({ instanceEntryXdr: withCount(2) });
     const mandates = await adapterWith(captureConfig(), server).listMandates(account);

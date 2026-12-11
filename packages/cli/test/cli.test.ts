@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -12,7 +12,7 @@ import {
 import { type Mandate, mandateHash } from "@ambit/mandate";
 import { stellarChain } from "@ambit/stellar";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { Deps } from "../src/io.js";
+import { type Deps, nodeDeps } from "../src/io.js";
 import { run } from "../src/program.js";
 
 const NETWORK = "stellar:testnet";
@@ -58,11 +58,16 @@ const onChain = (over: Partial<OnChainMandate> = {}): OnChainMandate => ({
 /** A chain with the given rules on it. Compile is the real Stellar one; writes are recorded. */
 const fakeChain = (rules: OnChainMandate[] = []) => {
   const writes: { fn: string; owner: string; args: unknown[] }[] = [];
+  /** The adapter's reads of an account's mandates, in order. */
+  const reads: ("find" | "list")[] = [];
   const state = {
     rules,
     install: async (): Promise<{ ruleRef: string; txHashes: string[] }> => ({
       ruleRef: "4",
       txHashes: ["h1", "h2"],
+    }),
+    revoke: async (_account: string, ref: string): Promise<{ txHashes: string[] }> => ({
+      txHashes: [`h${ref}`],
     }),
     read: async (account: string, ref: string): Promise<OnChainMandate | null> =>
       rules.find((r) => r.account === account && r.ruleRef === ref) ?? null,
@@ -79,8 +84,14 @@ const fakeChain = (rules: OnChainMandate[] = []) => {
         chain: opts.network,
         currentPosition: async () => AT,
         compile: (m, at) => real.compile(m, at),
-        findMandate: (account, hash) => state.find(account, hash),
-        listMandates: (account) => state.list(account),
+        findMandate: (account, hash) => {
+          reads.push("find");
+          return state.find(account, hash);
+        },
+        listMandates: (account) => {
+          reads.push("list");
+          return state.list(account);
+        },
         readMandate: (account, ref) => state.read(account, ref),
         installMandate: async (compiled, owner: OwnerSigner) => {
           writes.push({ fn: "install", owner: owner.address, args: [compiled] });
@@ -88,7 +99,7 @@ const fakeChain = (rules: OnChainMandate[] = []) => {
         },
         revokeMandate: async (account, ruleRef, owner) => {
           writes.push({ fn: "revoke", owner: owner.address, args: [account, ruleRef] });
-          return { txHashes: ["h9"] };
+          return state.revoke(account, ruleRef);
         },
         refusalReason: (_account, errors) => ({ reason: "unknown", errors }),
       };
@@ -99,8 +110,9 @@ const fakeChain = (rules: OnChainMandate[] = []) => {
       if (secret !== OWNER.secret) throw new Error(`bad secret: ${secret}`);
       return { address: OWNER.address, sign: async () => new Uint8Array(64) };
     },
+    generateAgentKey: () => stellarChain.generateAgentKey(),
   };
-  return { module, writes, state };
+  return { module, writes, reads, state };
 };
 
 const OLD_ASSET = "C".padEnd(56, "B");
@@ -173,6 +185,7 @@ const cli = async (
     questions,
     identityCalls,
     writes: chain.writes,
+    reads: chain.reads,
   };
 };
 
@@ -195,6 +208,8 @@ describe("mandate create", () => {
     expect(r.out).toContain(`Hash          ${HASH}`);
     expect(r.out).toContain("at most 100 USDC per day");
     expect(r.out).toContain(`The owner ${OWNER.address} signs the install`);
+    // One read of the account's mandates covers both checks before the install.
+    expect(r.reads).toEqual(["list"]);
     expect(r.out).toContain("Installed as rule 4");
     expect(r.out).toContain("Transactions: h1, h2");
     expect(r.writes).toEqual([{ fn: "install", owner: OWNER.address, args: [expect.anything()] }]);
@@ -305,8 +320,44 @@ describe("mandate create", () => {
     };
     const r = await cli(create("--yes"), chain);
     expect(r.code).toBe(1);
+    expect(r.err).toContain("the mandate was not installed: add_policy failed");
     expect(r.err).toContain("Rule 4 was removed again");
+    expect(r.err).toContain("Nothing this install sent is left on the chain.");
     await expect(readFile(join(dir, "out", "m.json"))).rejects.toThrow();
+  });
+
+  it("warns when a rule may be left, and says how to remove it", async () => {
+    const chain = fakeChain();
+    chain.state.install = async () => {
+      throw new MandateInstallError(
+        "add_policy failed: refused. Removing rule 4 failed too",
+        "4",
+        false,
+      );
+    };
+    const named = await cli(create("--yes"), chain);
+    expect(named.code).toBe(1);
+    expect(named.err).toContain(
+      "Warning: a rule of this mandate may be on the chain without its period cap.",
+    );
+    expect(named.err).toContain(
+      `Remove it: ambit mandate revoke --network ${NETWORK} --account ${basic.account} --rule 4 (with --owner or --owner-file)`,
+    );
+
+    chain.state.install = async () => {
+      throw new MandateInstallError(
+        "add_context_rule failed: the chain could not be read",
+        null,
+        false,
+      );
+    };
+    const unknown = await cli(create("--yes"), chain);
+    expect(unknown.err).toContain(
+      `ambit mandate list --network ${NETWORK} --account ${basic.account}`,
+    );
+    expect(unknown.err).toContain(
+      `ambit mandate prune --network ${NETWORK} --account ${basic.account}`,
+    );
   });
 });
 
@@ -376,6 +427,22 @@ describe("mandate show", () => {
     const r = await cli(["mandate", "show", mandateFile, "--rule", "1"], fakeChain([other]));
     expect(r.out).toContain(`does NOT match the file, whose hash is ${HASH}`);
     expect(r.out).toContain("incomplete: the period cap is missing");
+  });
+
+  it("says how to remove a mandate that has expired", async () => {
+    const expired = onChain({
+      validUntil: { position: AT.position, unit: "ledger", approxTime: null },
+    });
+    const r = await cli(["mandate", "show", mandateFile], fakeChain([expired]));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("ledger 1000000 (expired)");
+    expect(r.out).toContain("This mandate has expired");
+    expect(r.out).toContain(
+      `Remove it: ambit mandate revoke --network ${NETWORK} --account ${basic.account} --rule 1`,
+    );
+    expect(r.out).toContain(`ambit mandate prune --network ${NETWORK} --account ${basic.account}`);
+    const active = await cli(["mandate", "show", mandateFile], fakeChain([onChain()]));
+    expect(active.out).not.toContain("has expired");
   });
 
   it("reads a rule without the file", async () => {
@@ -582,6 +649,180 @@ describe("check", () => {
   });
 });
 
+describe("mandate list", () => {
+  const expired = onChain({
+    ruleRef: "2",
+    mandateHash: "ab".repeat(32),
+    validUntil: { position: AT.position - 10, unit: "ledger", approxTime: "2026-11-19T23:59:10Z" },
+  });
+  const incomplete = onChain({
+    ruleRef: "3",
+    mandateHash: "cd".repeat(32),
+    period: null,
+    installState: "incomplete",
+  });
+  const list = (...extra: string[]) => [
+    "mandate",
+    "list",
+    "--network",
+    NETWORK,
+    "--account",
+    basic.account,
+    ...extra,
+  ];
+
+  it("lists every mandate on the account with its state, and how to remove the stale ones", async () => {
+    const r = await cli(list(), fakeChain([onChain(), expired, incomplete]));
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(`3 mandates on ${basic.account} (${NETWORK}):`);
+    expect(r.out).toMatch(/Rule\s+State\s+Asset\s+Ends\s+Agent\s+Hash/);
+    expect(r.out).toMatch(/\n {2}1 +active +USDC +about 2026-11-20T01:23:20Z/);
+    expect(r.out).toMatch(/\n {2}2 +expired +USDC +about 2026-11-19T23:59:10Z/);
+    expect(r.out).toMatch(/\n {2}3 +incomplete +USDC/);
+    expect(r.out).toContain(HASH.slice(0, 16));
+    expect(r.out).toContain(
+      `Remove the expired and incomplete ones: ambit mandate prune --network ${NETWORK} --account ${basic.account}`,
+    );
+    expect(r.writes).toEqual([]);
+  });
+
+  it("lists only the expired ones with --expired", async () => {
+    const r = await cli(list("--expired"), fakeChain([onChain(), expired, incomplete]));
+    expect(r.out).toContain(`1 expired mandate on ${basic.account}`);
+    expect(r.out).toMatch(/\n {2}2 +expired/);
+    expect(r.out).not.toMatch(/\n {2}1 +active/);
+    const none = await cli(list("--expired"), fakeChain([onChain()]));
+    expect(none.out).toBe(`No expired mandates on ${basic.account} (${NETWORK}).`);
+  });
+
+  it("takes the account and network from a mandate file", async () => {
+    const r = await cli(["mandate", "list", mandateFile], fakeChain([onChain()]));
+    expect(r.out).toContain(`1 mandate on ${basic.account} (${NETWORK}):`);
+    expect(r.out).not.toContain("prune");
+    expect((await cli(["mandate", "list"])).err).toContain("pass a mandate file, or --account");
+  });
+
+  it("says which rule it cannot read and how to revoke it", async () => {
+    const r = await cli(list(), unlisted());
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("the mandates cannot be listed");
+    expect(r.err).toContain(`--account ${basic.account} --rule 3`);
+  });
+});
+
+describe("mandate prune", () => {
+  const ended = (ruleRef: string) =>
+    onChain({
+      ruleRef,
+      mandateHash: ruleRef.repeat(64).slice(0, 64),
+      validUntil: { position: AT.position, unit: "ledger", approxTime: null },
+    });
+  const incomplete = onChain({ ruleRef: "3", period: null, installState: "incomplete" });
+  const prune = (...extra: string[]) => [
+    "mandate",
+    "prune",
+    "--network",
+    NETWORK,
+    "--account",
+    basic.account,
+    "--owner-file",
+    ownerFile,
+    ...extra,
+  ];
+
+  it("removes the expired and incomplete mandates, after one question", async () => {
+    const chain = fakeChain([onChain(), ended("2"), incomplete]);
+    const r = await cli(prune(), chain, { interactive: true, answers: ["y"] });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(`To remove from ${basic.account} (${NETWORK}):`);
+    expect(r.out).toContain(
+      `The owner ${OWNER.address} signs 2 removals and pays the network fees.`,
+    );
+    expect(r.questions).toEqual(["Remove these 2 mandates? [y/N] "]);
+    expect(r.writes.map((w) => w.args)).toEqual([
+      [basic.account, "2"],
+      [basic.account, "3"],
+    ]);
+    expect(r.out).toContain("Removed rule 2. Transactions: h2");
+    expect(r.out).toContain("Removed rule 3. Transactions: h3");
+  });
+
+  it("says when there is nothing to remove, and reads no key", async () => {
+    const identities = { stellar: async () => expect.fail("the key was read") };
+    const r = await cli(
+      ["mandate", "prune", "--network", NETWORK, "--account", basic.account, "--owner", "alice"],
+      fakeChain([onChain()]),
+      { identities },
+    );
+    expect(r.code).toBe(0);
+    expect(r.out).toBe(
+      `Nothing to remove: no expired or incomplete mandates on ${basic.account} (${NETWORK}).`,
+    );
+  });
+
+  it("signs nothing without an answer", async () => {
+    const r = await cli(prune(), fakeChain([ended("2")]));
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("no terminal to confirm on");
+    expect(r.writes).toEqual([]);
+  });
+
+  it("goes on past a removal that fails, then says which ones are left", async () => {
+    const chain = fakeChain([ended("2"), ended("5"), incomplete]);
+    chain.state.revoke = async (_account, ref) => {
+      if (ref === "5") throw new Error("remove_context_rule failed: txBadSeq");
+      return { txHashes: [`h${ref}`] };
+    };
+    const r = await cli(prune("--yes"), chain);
+    expect(r.code).toBe(1);
+    expect(r.writes).toHaveLength(3);
+    expect(r.err).toContain("could not remove rule 5: remove_context_rule failed: txBadSeq");
+    expect(r.err).toContain("1 of 3 mandates were not removed: rule 5");
+    expect(r.err).toContain(
+      `ambit mandate revoke --network ${NETWORK} --account ${basic.account} --rule <rule>`,
+    );
+  });
+});
+
+describe("agent keygen", () => {
+  it("writes a new secret only the user can read, and prints the signer for the mandate", async () => {
+    const out = join(dir, "keys", "agent.key");
+    const r = await cli(["agent", "keygen", "--network", NETWORK, "--out", out]);
+    expect(r.code).toBe(0);
+    const secret = (await readFile(out, "utf8")).trim();
+    // The chain package reads the secret back as the key whose public key was printed.
+    const publicKey = stellarChain.signerFromSecret(secret).address;
+    expect(r.out).toContain(`New agent key for ${NETWORK}: ${publicKey}`);
+    expect(r.out).toContain(`"signer": {"type":"ed25519","publicKey":"${publicKey}"}`);
+    expect(r.out).not.toContain(secret);
+    if (process.platform !== "win32") {
+      expect((await stat(out)).mode & 0o777).toBe(0o600);
+    }
+  });
+
+  it("never writes over an existing file", async () => {
+    const out = join(dir, "agent.key");
+    await writeFile(out, "keep me");
+    const r = await cli(["agent", "keygen", "--network", NETWORK, "--out", out]);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("already exists: choose another --out");
+    expect(await readFile(out, "utf8")).toBe("keep me");
+  });
+
+  it("needs a network whose chain it knows", async () => {
+    const r = await cli(["agent", "keygen", "--network", "eip155:1", "--out", join(dir, "k")]);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("no chain package for eip155:1");
+  });
+});
+
+describe("nodeDeps", () => {
+  it("reads owner identities through each chain package's key store", () => {
+    expect(Object.keys(nodeDeps().identities)).toEqual(["stellar"]);
+    expect(stellarChain.keyStore?.args("alice")).toEqual(["keys", "show", "alice"]);
+  });
+});
+
 describe("a mandate on an asset the config does not list", () => {
   it("show and check say why and how to revoke it", async () => {
     for (const args of [
@@ -599,7 +840,6 @@ describe("a mandate on an asset the config does not list", () => {
 
   it("create names the rule it cannot read and signs nothing", async () => {
     const chain = unlisted();
-    chain.state.find = async () => null;
     const r = await cli(
       ["mandate", "create", mandateFile, "--owner-file", ownerFile, "--yes"],
       chain,

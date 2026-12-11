@@ -29,7 +29,7 @@ export class UnsupportedAsset extends Error {
 
 /**
  * An install did not complete. `ruleRef` names a rule the install created, if known. `rolledBack`
- * true: nothing of the mandate is left on the chain. False: the chain holds, or may hold, a rule
+ * true: nothing the install sent is left on the chain. False: the chain holds, or may hold, a rule
  * without its period cap (with `ruleRef` null when the chain could not be read to tell), which
  * the owner should look for and revoke.
  */
