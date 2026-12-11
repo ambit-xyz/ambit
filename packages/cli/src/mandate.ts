@@ -1,17 +1,23 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
-  type ChainAdapter,
+  accountMandates,
   type ChainId,
   chainModuleFor,
-  findDuplicateAgent,
+  type FoundMandate,
+  findOnChain,
   type InstallResult,
-  isExpiredAt,
+  installPlan,
   isObject,
   MandateInstallError,
+  type MandateQuery,
   networkAssets,
   networkEntry,
-  type OnChainMandate,
+  prepareCreate,
+  preparePrune,
+  prepareRevoke,
+  prunePlan,
+  revokePlan,
   UnsupportedAsset,
 } from "@ambit/core";
 import { type Mandate, MESSAGES, mandateHash, validateMandate } from "@ambit/mandate";
@@ -118,24 +124,18 @@ const installFailed = (e: MandateInstallError, network: ChainId, account: string
   ]);
 };
 
-/** Every mandate on the account. `why` says what fails when one cannot be read. */
-const mandatesOf = async (
-  adapter: ChainAdapter,
-  network: ChainId,
-  account: string,
-  why: string,
-) => {
+/**
+ * A core call that reads the account's mandates, with a rule on an asset the config does not list
+ * turned into a message. `why` says what the command could not do.
+ */
+const readingAll = async <T>(read: Promise<T>, network: ChainId, why: string): Promise<T> => {
   try {
-    return await adapter.listMandates(account);
+    return await read;
   } catch (e) {
     if (!(e instanceof UnsupportedAsset)) throw e;
     throw unlistedAsset(e, network, why, ruleArgs(network, e.account, e.ruleRef));
   }
 };
-
-/** Ended at `position`, or missing its period cap: what `prune` removes. */
-const prunable = (m: OnChainMandate, position: number) =>
-  isExpiredAt(m, position) || m.installState === "incomplete";
 
 export const createMandate = async (
   file: string,
@@ -144,17 +144,30 @@ export const createMandate = async (
 ) => {
   const { text, value } = await readMandateFile(file);
   const chain = await connect(networkOf(value, opts), opts, deps);
-  // One position for the checks, the preview and the install, so all three agree.
-  const at = await chain.adapter.currentPosition();
-  const compiled = chain.adapter.compile(value, at);
-  if (!compiled.ok) {
-    throw new CliError(
-      `${file} is not a valid mandate for ${chain.network}`,
-      compiled.errors.map((e) => e.message),
-    );
+  const checked = await readingAll(
+    prepareCreate(chain.adapter, value),
+    chain.network,
+    "it cannot be checked for another mandate of this agent, so nothing was signed",
+  );
+  if (!checked.ok) {
+    if (checked.reason === "invalid") {
+      throw new CliError(
+        `${file} is not a valid mandate for ${chain.network}`,
+        checked.errors.map((e) => e.message),
+      );
+    }
+    if (checked.reason === "alreadyInstalled") {
+      throw new CliError(
+        `this mandate is already installed as rule ${checked.ruleRef} on ${(value as Mandate).account}`,
+      );
+    }
+    const { clash } = checked;
+    throw new CliError(MESSAGES.duplicateAgent, [
+      `Rule ${clash.ruleRef} (hash ${clash.mandateHash}) is active for this agent and asset.`,
+    ]);
   }
-  const m = value as Mandate;
-  const hash = mandateHash(m);
+  const { plan } = checked;
+  const m = plan.mandate;
 
   const out = opts.out ?? join("mandates", `${m.id}.json`);
   const existingFile = await readFile(out, "utf8").catch(() => null);
@@ -162,37 +175,11 @@ export const createMandate = async (
     throw new CliError(`${out} already exists with other content: choose another --out`);
   }
 
-  // One read of the account's mandates answers both checks: this mandate is not on the chain yet,
-  // and no other active mandate is for the same agent and asset.
-  const onChain = await mandatesOf(
-    chain.adapter,
-    chain.network,
-    m.account,
-    "it cannot be checked for another mandate of this agent, so nothing was signed",
-  );
-  const same = onChain.find((x) => x.mandateHash === hash);
-  if (same) {
-    throw new CliError(`this mandate is already installed as rule ${same.ruleRef} on ${m.account}`);
-  }
-  // The install runs in a later position, so a mandate ending at the last closed one is over.
-  const clash = findDuplicateAgent(
-    onChain,
-    m.agent.signer.publicKey,
-    m.asset.contract,
-    at.position + 1,
-  );
-  if (clash) {
-    throw new CliError(MESSAGES.duplicateAgent, [
-      `Rule ${clash.ruleRef} (hash ${clash.mandateHash}) is active for this agent and asset.`,
-    ]);
-  }
-
   const owner = await ownerSigner(opts, chain.network, chain.module, deps);
-  deps.out(describeMandate(m, hash));
+  deps.out(describeMandate(m, plan.mandateHash));
   deps.out("");
   deps.out(`The owner ${owner.address} signs the install and pays the network fees.`);
-  if (m.validFrom !== undefined && Date.parse(m.validFrom) > at.time.getTime()) {
-    // The chain does not check a start date: the rule applies as soon as it is installed.
+  if (plan.startsLater) {
     deps.out(
       `Warning: the mandate starts on ${m.validFrom}, but the chain does not check the start ` +
         "date. The agent can pay as soon as the mandate is installed.",
@@ -202,7 +189,7 @@ export const createMandate = async (
 
   let result: InstallResult;
   try {
-    result = await chain.adapter.installMandate(compiled.compiled, owner);
+    result = await installPlan(plan, owner);
   } catch (e) {
     if (e instanceof MandateInstallError) throw installFailed(e, chain.network, m.account);
     throw e;
@@ -225,15 +212,13 @@ export const createMandate = async (
 };
 
 /**
- * The rule the file's hash, or `--rule`, points at, with `mandate` null if there is no such
- * mandate. A rule on an asset the config does not list is an error that says what still works.
- * With `unreadable` it counts as found instead, without its details, and `unreadable` holds why.
+ * The mandate a command names: the file's hash, or `--account` and `--rule` when the file is lost,
+ * and the chain it is on.
  */
-export const lookup = async (
+export const queryOf = async (
   file: string | undefined,
   opts: NetworkOptions & RuleOptions,
   deps: Deps,
-  unreadable = false,
 ) => {
   if (file === undefined && (opts.account === undefined || opts.rule === undefined)) {
     throw new CliError("pass a mandate file, or --account and --rule");
@@ -243,70 +228,65 @@ export const lookup = async (
   const localHash = local === undefined ? undefined : mandateHash(local as Mandate);
   const account = opts.account ?? local?.account;
   if (typeof account !== "string") throw new CliError("the mandate names no account");
-  const at = await chain.adapter.currentPosition();
-  const found = { chain, at, account, localHash, unreadable: null as UnsupportedAsset | null };
+  const query: MandateQuery = {
+    account,
+    ...(opts.rule === undefined ? {} : { ruleRef: opts.rule }),
+    ...(localHash === undefined ? {} : { mandateHash: localHash }),
+  };
+  return { chain, query, localHash };
+};
 
-  // The file's rule is found by its hash alone, which needs no asset: a rule on an asset the
-  // config no longer lists can then still be named, and revoked, by its file.
-  const ruleRef =
-    opts.rule ??
-    (localHash === undefined ? null : await chain.adapter.findMandate(account, localHash));
-  if (ruleRef === null) return { ...found, ruleRef: null, mandate: null };
+/**
+ * A core call that reads one mandate, with a rule on an asset the config does not list turned into
+ * a message that says how to revoke it.
+ */
+export const readingOne = async <T>(
+  read: Promise<T>,
+  network: ChainId,
+  file: string | undefined,
+): Promise<T> => {
   try {
-    const mandate = await chain.adapter.readMandate(account, ruleRef);
-    // A rule found by hash that is gone by now is no rule; one named by --rule is reported as such.
-    return { ...found, ruleRef: mandate || opts.rule ? ruleRef : null, mandate };
+    return await read;
   } catch (e) {
     if (!(e instanceof UnsupportedAsset)) throw e;
-    if (unreadable) return { ...found, ruleRef, mandate: null, unreadable: e };
     throw unlistedAsset(
       e,
-      chain.network,
+      network,
       "its amounts cannot be read",
-      file ?? ruleArgs(chain.network, account, ruleRef),
+      file ?? ruleArgs(network, e.account, e.ruleRef),
     );
   }
 };
 
-/** `lookup`, for commands that need the rule to exist. */
-const locate = async (
-  file: string | undefined,
-  opts: NetworkOptions & RuleOptions,
-  deps: Deps,
-  unreadable = false,
-) => {
-  const found = await lookup(file, opts, deps, unreadable);
-  if (found.mandate || found.unreadable) {
-    return { ...found, ruleRef: found.ruleRef as string };
-  }
-  if (opts.rule !== undefined) {
-    throw new CliError(`rule ${opts.rule} on ${found.account} does not exist or is not a mandate`);
-  }
-  throw new CliError(`no rule on ${found.account} holds this mandate (hash ${found.localHash})`, [
-    "It was not installed on this account, or it was revoked.",
-  ]);
-};
+/** Why no mandate was found, for a rule named directly or for the file's hash. */
+const notFound = (found: FoundMandate, opts: RuleOptions, localHash: string | undefined) =>
+  opts.rule !== undefined
+    ? new CliError(`rule ${opts.rule} on ${found.account} does not exist or is not a mandate`)
+    : new CliError(`no rule on ${found.account} holds this mandate (hash ${localHash})`, [
+        "It was not installed on this account, or it was revoked.",
+      ]);
 
 export const showMandate = async (
   file: string | undefined,
   opts: NetworkOptions & RuleOptions,
   deps: Deps,
 ) => {
-  const { chain, at, account, ruleRef, mandate, localHash } = await locate(file, opts, deps);
-  if (!mandate) return;
-  deps.out(describeOnChain(mandate, at, localHash));
-  // A payment made now runs in the next position.
-  if (isExpiredAt(mandate, at.position + 1)) {
+  const { chain, query, localHash } = await queryOf(file, opts, deps);
+  const found = await readingOne(findOnChain(chain.adapter, query), chain.network, file);
+  const { mandate, ruleRef } = found;
+  if (!mandate || ruleRef === null) throw notFound(found, opts, localHash);
+  deps.out(describeOnChain(mandate, found.at, localHash));
+  if (found.expired) {
     deps.out("");
     deps.out(
       "This mandate has expired: its agent can no longer pay with it, but its rule stays on the " +
         "account until the owner removes it.",
     );
     deps.out(
-      `Remove it: ambit mandate revoke ${ruleArgs(chain.network, account, ruleRef)} ${WITH_OWNER}`,
+      `Remove it: ambit mandate revoke ${ruleArgs(chain.network, found.account, ruleRef)} ${WITH_OWNER}`,
     );
     deps.out(
-      `Remove every expired mandate of the account: ambit mandate prune ${accountArgs(chain.network, account)} ${WITH_OWNER}`,
+      `Remove every expired mandate of the account: ambit mandate prune ${accountArgs(chain.network, found.account)} ${WITH_OWNER}`,
     );
   }
 };
@@ -333,27 +313,23 @@ export const listMandates = async (
   deps: Deps,
 ) => {
   const { chain, account } = await accountOf(file, opts, deps);
-  const at = await chain.adapter.currentPosition();
-  const next = at.position + 1;
-  const all = await mandatesOf(
-    chain.adapter,
+  const { at, mandates, prunable } = await readingAll(
+    accountMandates(chain.adapter, account, { expiredOnly: opts.expired === true }),
     chain.network,
-    account,
     "the mandates cannot be listed",
   );
-  const shown = opts.expired ? all.filter((m) => isExpiredAt(m, next)) : all;
   const where = `on ${account} (${chain.network})`;
-  if (shown.length === 0) {
+  if (mandates.length === 0) {
     deps.out(`No ${opts.expired ? "expired " : ""}mandates ${where}.`);
     return;
   }
   deps.out(
-    `${shown.length} ${opts.expired ? "expired " : ""}mandate${shown.length === 1 ? "" : "s"} ${where}:`,
+    `${mandates.length} ${opts.expired ? "expired " : ""}mandate${mandates.length === 1 ? "" : "s"} ${where}:`,
   );
-  deps.out(listOnChain(shown, at));
+  deps.out(listOnChain(mandates, at));
   deps.out("");
   deps.out(`Details of one: ambit mandate show ${ruleArgs(chain.network, account, "<rule>")}`);
-  if (shown.some((m) => prunable(m, next))) {
+  if (prunable.length > 0) {
     deps.out(
       `Remove the expired and incomplete ones: ambit mandate prune ${accountArgs(chain.network, account)} ${WITH_OWNER}`,
     );
@@ -370,25 +346,22 @@ export const pruneMandates = async (
   deps: Deps,
 ) => {
   const { chain, account } = await accountOf(file, opts, deps);
-  const at = await chain.adapter.currentPosition();
-  const all = await mandatesOf(
-    chain.adapter,
+  const plan = await readingAll(
+    preparePrune(chain.adapter, account),
     chain.network,
-    account,
     "the mandates cannot be listed, so nothing was signed",
   );
-  const doomed = all.filter((m) => prunable(m, at.position + 1));
-  if (doomed.length === 0) {
+  const n = plan.mandates.length;
+  if (n === 0) {
     deps.out(
       `Nothing to remove: no expired or incomplete mandates on ${account} (${chain.network}).`,
     );
     return;
   }
   const owner = await ownerSigner(opts, chain.network, chain.module, deps);
-  const n = doomed.length;
   const these = n === 1 ? "this mandate" : `these ${n} mandates`;
   deps.out(`To remove from ${account} (${chain.network}):`);
-  deps.out(listOnChain(doomed, at));
+  deps.out(listOnChain(plan.mandates, plan.at));
   deps.out("");
   deps.out(
     `The owner ${owner.address} signs ${n === 1 ? "the removal" : `${n} removals`} and pays the ` +
@@ -396,16 +369,12 @@ export const pruneMandates = async (
   );
   await confirm(`Remove ${these}?`, opts.yes, deps);
 
-  const failed: string[] = [];
-  for (const m of doomed) {
-    try {
-      const { txHashes } = await chain.adapter.revokeMandate(account, m.ruleRef, owner);
-      deps.out(`Removed rule ${m.ruleRef}. ${listHashes("Transactions", txHashes)}`);
-    } catch (e) {
-      deps.err(`could not remove rule ${m.ruleRef}: ${(e as Error).message}`);
-      failed.push(m.ruleRef);
-    }
-  }
+  const outcomes = await prunePlan(plan, owner, (o) =>
+    o.ok
+      ? deps.out(`Removed rule ${o.ruleRef}. ${listHashes("Transactions", o.txHashes)}`)
+      : deps.err(`could not remove rule ${o.ruleRef}: ${o.error.message}`),
+  );
+  const failed = outcomes.filter((o) => !o.ok).map((o) => o.ruleRef);
   if (failed.length > 0) {
     throw new CliError(
       `${failed.length} of ${n} mandates were not removed: rule ${failed.join(", ")}`,
@@ -421,19 +390,16 @@ export const revokeMandate = async (
   opts: NetworkOptions & RuleOptions & Signing,
   deps: Deps,
 ) => {
-  // Revoke is the emergency stop, so a rule whose details cannot be read can still be removed. The
-  // adapter checks on its own that the rule is a mandate.
-  const { chain, at, account, ruleRef, mandate, localHash, unreadable } = await locate(
-    file,
-    opts,
-    deps,
-    true,
-  );
-  if (mandate && localHash !== undefined && mandate.mandateHash !== localHash) {
+  const { chain, query, localHash } = await queryOf(file, opts, deps);
+  const checked = await prepareRevoke(chain.adapter, query);
+  if (!checked.ok) {
+    if (checked.reason === "notFound") throw notFound(checked.found, opts, localHash);
     throw new CliError(
-      `rule ${ruleRef} holds another mandate (hash ${mandate.mandateHash}), not the one in ${file}: refusing to revoke it`,
+      `rule ${checked.ruleRef} holds another mandate (hash ${checked.onChainHash}), not the one in ${file}: refusing to revoke it`,
     );
   }
+  const { plan } = checked;
+  const { mandate, ruleRef, account, at, unreadable } = plan.found;
   const owner = await ownerSigner(opts, chain.network, chain.module, deps);
   deps.out(
     mandate
@@ -446,7 +412,7 @@ export const revokeMandate = async (
       "The agent can no longer pay with this mandate.",
   );
   await confirm("Revoke this mandate?", opts.yes, deps);
-  const { txHashes } = await chain.adapter.revokeMandate(account, ruleRef, owner);
+  const { txHashes } = await revokePlan(plan, owner);
   deps.out(`Revoked rule ${ruleRef} on ${account}.`);
   deps.out(listHashes("Transactions", txHashes));
 };

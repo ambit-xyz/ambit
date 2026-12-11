@@ -1,9 +1,11 @@
 # @ambit/core
 
 Shared types, the `ChainAdapter` and `ChainModule` interfaces, helpers for the parsed network
-config and the payment pre-check. No chain SDK and no file or network access, so it runs in the
-browser and in Node: the caller reads the config file. A chain package implements the interfaces;
-the CLI, SDK and dashboard only talk to it through these types.
+config, the payment pre-check and the owner's flows (create, show, list, check, revoke, prune). No
+chain SDK and no file or network access of its own, so it runs in the browser and in Node: the
+caller reads the config file and hands in the chain package's adapter, which the owner flows read
+and write through. A chain package implements the interfaces; the CLI, SDK and dashboard only
+talk to it through these types.
 
 | Export                                            | What it is                                                                                                                                                                                                       |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -33,6 +35,29 @@ import { networkAssets, networkEntry } from "@ambit/core";
 const entry = networkEntry(JSON.parse(text), "stellar:testnet");
 const assets = networkAssets(entry); // [{ symbol: "USDC", contract: "C…", decimals: 7 }]
 ```
+
+## Owner flows
+
+What an app does for the owner, written once for the CLI and the dashboard. Each flow takes the
+adapter of the network's chain package. A flow that writes comes in two steps: `prepare…` reads
+the chain and checks, signs nothing and returns a plan for the app to show; the second step
+carries the plan out with the owner's signer, once the owner has agreed. Reading files and keys,
+asking the owner and printing stay in the app.
+
+| Flow                                          | What it does                                                                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prepareCreate(adapter, mandate)`             | Compiles at the current position, reads the account's mandates once: `invalid`, `alreadyInstalled`, `duplicateAgent`, or a plan to install  |
+| `installPlan(plan, owner)`                    | Installs the plan; a failure throws `MandateInstallError`, which says whether anything is left on the chain                                 |
+| `findOnChain(adapter, query, { unreadable })` | The mandate a rule ID or a file's hash names, whether it has expired at the next position, or why it cannot be read                         |
+| `checkOnChain(adapter, query, payment)`       | `findOnChain`, then the pre-check at the next position, with one sentence; `badAmount` for an amount the asset cannot hold                  |
+| `accountMandates(adapter, account)`           | Every mandate on the account, or only the expired ones, and which of them `prune` removes                                                   |
+| `prepareRevoke(adapter, query)`               | The rule to remove: `notFound`, `otherMandate` (the rule holds another mandate than the file), or a plan; finds a rule on an unlisted asset |
+| `revokePlan(plan, owner)`                     | Removes the planned rule                                                                                                                    |
+| `preparePrune(adapter, account)`              | The mandates that have expired at the next position or miss their period cap                                                                |
+| `prunePlan(plan, owner, onEach)`              | Removes each, one transaction each; a removal that fails does not stop the others                                                           |
+
+A payment or install made now runs at `nextPosition(at)`, the one after the last closed ledger, so
+a mandate ending on that ledger already counts as ended (`isPrunable`, `findDuplicateAgent`).
 
 ## Pre-check
 

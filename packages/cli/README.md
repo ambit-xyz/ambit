@@ -106,7 +106,10 @@ decimals, so:
 
 The CLI talks to a chain only through `ChainAdapter` and `ChainModule` from `@ambit/core`. It keeps
 one `ChainModule` per chain package (`[stellarChain]`) and picks it by the network's namespace, so
-a new chain adds one entry to that list. The module also makes agent keys (`generateAgentKey`) and
+a new chain adds one entry to that list. It builds the adapter and hands it to the owner flows of
+`@ambit/core` (`prepareCreate`, `prepareRevoke`, `preparePrune`, `findOnChain`, `checkOnChain`,
+`accountMandates`), which hold every check. The CLI itself reads files and keys, prints the plan,
+asks, and prints the result. The module also makes agent keys (`generateAgentKey`) and
 names its key store's command (`keyStore`) for `--owner <name>`: the CLI runs that command, so a
 chain package needs no Node API.
 
