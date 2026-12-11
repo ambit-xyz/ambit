@@ -17,3 +17,4 @@ export {
   type SpendingLimitParams,
 } from "./compile.js";
 export { type StellarNetworkConfig, stellarConfig } from "./network.js";
+export { stellarProfile } from "./profile.js";

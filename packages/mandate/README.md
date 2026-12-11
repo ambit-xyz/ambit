@@ -1,10 +1,11 @@
 # @ambit/mandate
 
 The `ambit-mandate/0` format: JSON Schema, validator, error codes and hash. No network
-or file code, runs in the browser and in Node. The format does not depend on a chain: what an
-address or an amount looks like on a given chain comes from a chain profile. Stellar is the only
-profile. The compiler that turns a mandate into what a chain installs is in that chain's
-package, `@ambit/stellar` for Stellar.
+or file code, runs in the browser and in Node. The format does not depend on a chain and this package names none: what an
+address or an amount looks like on a given chain comes from a chain profile (`ChainProfile`),
+which each chain package provides and the caller passes to the validator. The compiler that turns
+a mandate into what a chain installs is in that chain's package too: `stellarProfile` and
+`compile` in `@ambit/stellar` for Stellar.
 
 ## Example
 
@@ -41,14 +42,16 @@ of December. More examples: `tests/fixtures/mandates/valid/`.
 
 ## Rules
 
-- `network` is a CAIP-2 chain ID: `stellar:testnet` or `stellar:pubnet`. Its namespace picks the
-  chain profile (`splitChainId` splits it, `profileFor` finds the profile). An unknown namespace or reference is `chainNotSupported`.
+- `network` is a CAIP-2 chain ID, such as `stellar:testnet` or `stellar:pubnet`. The profile
+  passed in must serve it (`profileCovers`: its namespace and one of its references), or it is
+  `chainNotSupported`.
 - `asset` must be one of the assets the network supports, passed in as `assets` from the network
   config (`assetNotSupported`), with that asset's contract (`assetContractMismatch`). No asset is
   built in.
 - Amounts are decimal strings, never JSON numbers, with at most the asset's decimals and at most
   the profile's largest amount. Stellar: at most `i128::MAX` base units.
-- Addresses are checked by the profile (`isAccount`, `isAsset`, `isSigner`, `isPayee`). Stellar:
+- Addresses are checked by the profile (`isAccount`, `isAsset`, `isSigner`, `isPayee`). Stellar
+  (`stellarProfile`, with the Stellar SDK's `StrKey`):
   `account` and `asset.contract` are C-addresses, the agent key is an ed25519 G-address.
 - Unknown fields are an error, so a typo cannot silently drop a limit.
 - `payees`: 1 to 20 unique addresses, not the account itself. Stellar: G- or C-addresses.
@@ -62,12 +65,15 @@ of December. More examples: `tests/fixtures/mandates/valid/`.
 
 ```ts
 import { validateMandate } from "@ambit/mandate";
+import { stellarProfile } from "@ambit/stellar";
 
 const result = validateMandate(JSON.parse(text), {
   network: "stellar:testnet",
   // From the network config: every asset the network supports.
   assets: [{ symbol: "USDC", contract: "CBIELTK…", decimals: 7, pilotCap: "100" }],
   now: new Date(),
+  // The formats of the network's chain, from its chain package.
+  profile: stellarProfile,
 });
 if (!result.ok) {
   for (const e of result.errors) console.log(e.code, e.path, e.message);

@@ -1,12 +1,11 @@
 import type { ChainId } from "../types.js";
-import { stellarProfile } from "./stellar.js";
 
 /** CAIP-2 chain ID syntax, `namespace:reference`, for example `stellar:testnet`. */
 export const CHAIN_ID_PATTERN = "^[-a-z0-9]{3,8}:[-_a-zA-Z0-9]{1,32}$";
 
 /**
- * What a mandate's fields look like on one chain. Pure: no network and no chain SDK. The mandate's
- * `network` picks the profile by its namespace.
+ * What a mandate's fields look like on one chain. Each chain package provides its own; the caller
+ * of `validateMandate` passes the one for the mandate's network, so this package knows no chain.
  */
 export type ChainProfile = {
   namespace: string;
@@ -23,8 +22,6 @@ export type ChainProfile = {
   isPayee(address: string): boolean;
 };
 
-const PROFILES: readonly ChainProfile[] = [stellarProfile];
-
 const CHAIN_ID = new RegExp(CHAIN_ID_PATTERN);
 
 /** `stellar:testnet` → `{ namespace: "stellar", reference: "testnet" }`, or null on bad syntax. */
@@ -34,9 +31,12 @@ export const splitChainId = (id: string): { namespace: string; reference: string
   return { namespace, reference };
 };
 
-export const profileFor = (id: ChainId): ChainProfile | null => {
+/** Whether `profile` serves the network `id`: its namespace, and one of its references. */
+export const profileCovers = (profile: ChainProfile, id: ChainId): boolean => {
   const parts = splitChainId(id);
-  if (!parts) return null;
-  const profile = PROFILES.find((p) => p.namespace === parts.namespace);
-  return profile?.networks.includes(parts.reference) ? profile : null;
+  return (
+    parts !== null &&
+    parts.namespace === profile.namespace &&
+    profile.networks.includes(parts.reference)
+  );
 };

@@ -11,6 +11,7 @@ import {
   MAX_RULE_SIGNERS,
   PERIOD_LEDGERS,
 } from "./compile.js";
+import { stellarProfile } from "./profile.js";
 
 const FIXTURES = new URL("../../../tests/fixtures/mandates/", import.meta.url);
 const read = (path: string): unknown =>
@@ -250,7 +251,9 @@ describe("invalid input", () => {
   it.each(invalid)("%s gives the validator's errors and no output", (file) => {
     const input = read(`invalid/${file}`);
     const ctx = ctxFor(input);
-    expect(compile(input, ctx)).toEqual(validateMandate(input, ctx));
+    expect(compile(input, ctx)).toEqual(
+      validateMandate(input, { ...ctx, profile: stellarProfile }),
+    );
     expect(compile(input, ctx).ok).toBe(false);
   });
 

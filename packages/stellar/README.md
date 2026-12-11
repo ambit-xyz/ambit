@@ -67,8 +67,12 @@ await adapter.revokeMandate("C…", ruleRef, owner); // { txHashes }
 - The errors come from `chainErrors` in `low-level`, which keeps contract codes and host errors
   (`{ source, code, host }`) from the diagnostic events of a simulation, or of a transaction that
   failed on the ledger.
-- `stellarChain` is the `ChainModule` for apps that pick a chain by namespace: it builds the
-  adapter from a config entry and an owner signer from a secret key, makes a new agent key
+- `stellarProfile` is what a mandate's fields look like on Stellar, for `validateMandate`:
+  `stellar:testnet` and `stellar:pubnet`, `pubnet` as the pilot network, amounts up to
+  `i128::MAX`, C-addresses for the account and the asset contract, an ed25519 G-address for the
+  agent, G- or C-addresses for payees. `compile` uses it.
+- `stellarChain` is the `ChainModule` for apps that pick a chain by namespace: it carries
+  `stellarProfile`, builds the adapter from a config entry and an owner signer from a secret key, makes a new agent key
   (`generateAgentKey`, from the platform's secure random source) and names the Stellar CLI command
   that prints a secret from its key store (`keyStore`: `stellar keys show <name>`). The package
   runs no command itself: the app does.

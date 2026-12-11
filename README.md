@@ -8,10 +8,10 @@ so a payment outside the mandate never moves funds. Every attempt is written to 
 
 ```
 contracts/ambit-policy   Rust, Soroban policy: payee allow-list, cap per payment, transfer only
-packages/mandate         mandate schema, validator, hash, chain profiles (no network code)
+packages/mandate         mandate schema, validator, hash; names no chain (no network code)
 packages/core            shared types, ChainAdapter and ChainModule, network config helpers,
                          pre-check (no network code)
-packages/stellar         everything that knows Stellar: compiler, adapter, RPC, signing
+packages/stellar         everything that knows Stellar: profile, compiler, adapter, RPC, signing
 packages/cli             `ambit` command: agent keys, mandates, payment check
 packages/sdk             ambit.fetch(), x402 and MPP adapters (not built yet)
 packages/evidence        evidence writer, hash chain verify, export (not built yet)

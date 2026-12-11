@@ -1,7 +1,12 @@
 import { readdirSync, readFileSync } from "node:fs";
+import {
+  type AssetInfo,
+  type Mandate,
+  type ValidationContext,
+  validateMandate,
+} from "@ambit/mandate";
 import { describe, expect, it } from "vitest";
-import type { AssetInfo, Mandate } from "./types.js";
-import { type ValidationContext, validateMandate } from "./validate.js";
+import { stellarProfile } from "../src/profile.js";
 
 const FIXTURES = new URL("../../../tests/fixtures/mandates/", import.meta.url);
 
@@ -29,7 +34,7 @@ const ASSETS: Record<string, AssetInfo[]> = {
 const ctxFor = (mandate: unknown): ValidationContext => {
   const given = (mandate as { network?: string }).network ?? "";
   const network = given in ASSETS ? given : "stellar:testnet";
-  return { network, assets: ASSETS[network] as AssetInfo[], now: NOW };
+  return { network, assets: ASSETS[network] as AssetInfo[], now: NOW, profile: stellarProfile };
 };
 
 const load = (dir: "valid" | "invalid") =>

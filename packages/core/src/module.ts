@@ -1,4 +1,4 @@
-import type { Mandate } from "@ambit/mandate";
+import type { ChainProfile, Mandate } from "@ambit/mandate";
 import type { ChainAdapter } from "./adapter.js";
 import { type ChainId, parseChainId } from "./chain.js";
 import type { OwnerSigner } from "./signer.js";
@@ -10,6 +10,8 @@ import type { OwnerSigner } from "./signer.js";
 export interface ChainModule {
   /** The CAIP-2 namespace this package serves, for example `stellar`. */
   readonly namespace: string;
+  /** What a mandate's addresses and amounts look like on this chain, for `validateMandate`. */
+  readonly profile: ChainProfile;
   /** An adapter for one network, from that network's entry of config/networks.json. */
   createAdapter(opts: {
     network: ChainId;

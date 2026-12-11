@@ -1,6 +1,6 @@
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
 import { decimalsOf, toBaseUnits } from "./amount.js";
-import { type ChainProfile, profileFor, splitChainId } from "./chains/profile.js";
+import { type ChainProfile, profileCovers, splitChainId } from "./chains/profile.js";
 import { type MandateError, mandateError } from "./errors.js";
 import { mandateSchema } from "./schema.js";
 import type { AssetInfo, ChainId, Mandate } from "./types.js";
@@ -14,6 +14,8 @@ export type ValidationContext = {
   network: ChainId;
   assets: readonly AssetInfo[];
   now: Date;
+  /** The formats of the network's chain, from its chain package. */
+  profile: ChainProfile;
 };
 
 export type ValidationResult =
@@ -118,8 +120,8 @@ const checkDates = (m: Mandate, ctx: ValidationContext): MandateError[] => {
 };
 
 /**
- * Validates a parsed mandate. Shape first (JSON Schema), then the chain profile for `network`. If
- * either fails, stop there: the other checks need the right types and the chain's formats.
+ * Validates a parsed mandate. Shape first (JSON Schema), then that `ctx.profile` serves `network`.
+ * If either fails, stop there: the other checks need the right types and the chain's formats.
  * Otherwise run every check and return all errors.
  */
 export const validateMandate = (input: unknown, ctx: ValidationContext): ValidationResult => {
@@ -127,8 +129,10 @@ export const validateMandate = (input: unknown, ctx: ValidationContext): Validat
     return { ok: false, errors: (checkSchema.errors ?? []).map(fromAjv) };
   }
   const m = input;
-  const profile = profileFor(m.network);
-  if (!profile) return { ok: false, errors: [mandateError("chainNotSupported", "network")] };
+  const { profile } = ctx;
+  if (!profileCovers(profile, m.network)) {
+    return { ok: false, errors: [mandateError("chainNotSupported", "network")] };
+  }
   const asset = ctx.assets.find((a) => a.symbol === m.asset.symbol);
   const errors = [
     ...(m.network === ctx.network ? [] : [mandateError("networkMismatch", "network")]),

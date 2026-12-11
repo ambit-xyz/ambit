@@ -78,6 +78,7 @@ const fakeChain = (rules: OnChainMandate[] = []) => {
   };
   const module: ChainModule = {
     namespace: "stellar",
+    profile: stellarChain.profile,
     createAdapter: (opts) => {
       const real = stellarChain.createAdapter(opts);
       const adapter: ChainAdapter = {

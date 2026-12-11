@@ -451,7 +451,10 @@ export const revokeMandate = async (
   deps.out(listHashes("Transactions", txHashes));
 };
 
-/** No chain access: the file, checked against the network's asset list, in another shape. */
+/**
+ * No chain access: the file, checked against the network's asset list and its chain's formats, in
+ * another shape.
+ */
 export const exportMandate = async (
   file: string,
   opts: NetworkOptions & { ap2?: boolean; out?: string },
@@ -460,7 +463,8 @@ export const exportMandate = async (
   const { value } = await readMandateFile(file);
   const network = networkOf(value, opts);
   const assets = networkAssets(networkEntry(await readConfig(opts, deps), network));
-  const checked = validateMandate(value, { network, assets, now: new Date() });
+  const { profile } = chainModuleFor(deps.modules, network);
+  const checked = validateMandate(value, { network, assets, now: new Date(), profile });
   // An expired mandate can still be exported.
   const errors = checked.ok
     ? []

@@ -19,6 +19,7 @@ import {
 } from "@ambit/mandate";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { StrKey } from "@stellar/stellar-sdk";
+import { stellarProfile } from "./profile.js";
 
 export const LEDGER_SECONDS = 5;
 
@@ -41,12 +42,13 @@ export const RULE_NAME_PREFIX = "ambit:";
 const U32_MAX = 0xffff_ffff;
 
 /**
- * What the compiler needs from outside: the validation context plus the ledger the date maths
+ * What the compiler needs from outside: the validation context, without the profile (it is
+ * Stellar's), plus the ledger the date maths
  * starts from and the contracts the rule points to. The caller reads `currentLedger` and `now`
  * together (for example the latest ledger and its close time), so the output does not depend on
  * when this function runs.
  */
-export type CompileContext = ValidationContext & {
+export type CompileContext = Omit<ValidationContext, "profile"> & {
   currentLedger: number;
   /** Defaults to `LEDGER_SECONDS`. */
   ledgerSeconds?: number;
@@ -130,7 +132,7 @@ export const compile = (input: unknown, ctx: CompileContext): CompileResult => {
   const ledgerSeconds = ctx.ledgerSeconds ?? LEDGER_SECONDS;
   assertContext(ctx, ledgerSeconds);
 
-  const validated = validateMandate(input, ctx);
+  const validated = validateMandate(input, { ...ctx, profile: stellarProfile });
   if (!validated.ok) return validated;
   const m = validated.mandate;
   // The validator only accepts a mandate whose asset is in the context.
