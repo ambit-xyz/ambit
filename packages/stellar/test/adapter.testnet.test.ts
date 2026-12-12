@@ -174,6 +174,8 @@ describe("Stellar adapter on testnet", () => {
           lengthUnit: "ledger",
           history: [{ amount: 3n * UNIT, position: expect.any(Number) }],
           maxPayments: 815,
+          // 720 ledgers is the 1h mandate period.
+          named: "1h",
         },
         validUntil: { position: validUntil, unit: "ledger", approxTime: expect.any(String) },
         installState: "complete",
