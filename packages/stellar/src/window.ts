@@ -4,16 +4,23 @@
 // the rolling window `periodWindow` in `@ambit-xyz/core` computes. The spending limit drops entries
 // only when a payment runs, so its cached total can still count old ones: it is not used.
 import type { Period } from "@ambit-xyz/core";
+import { PERIOD_LEDGERS } from "./compile.js";
 import type { SpendingLimitData } from "./low-level/policy.js";
 
 /** Entries the stock spending limit keeps per window. */
 export const MAX_HISTORY_ENTRIES = 815;
 
 /** The spending limit's data as the chain-neutral period cap. Positions are ledgers. */
-export const toPeriod = (data: SpendingLimitData): Period => ({
-  limit: data.spendingLimit,
-  length: data.periodLedgers,
-  lengthUnit: "ledger",
-  history: data.history.map((entry) => ({ amount: entry.amount, position: entry.ledger })),
-  maxPayments: MAX_HISTORY_ENTRIES,
-});
+export const toPeriod = (data: SpendingLimitData): Period => {
+  const named = (Object.keys(PERIOD_LEDGERS) as (keyof typeof PERIOD_LEDGERS)[]).find(
+    (p) => PERIOD_LEDGERS[p] === data.periodLedgers,
+  );
+  return {
+    limit: data.spendingLimit,
+    length: data.periodLedgers,
+    lengthUnit: "ledger",
+    history: data.history.map((entry) => ({ amount: entry.amount, position: entry.ledger })),
+    maxPayments: MAX_HISTORY_ENTRIES,
+    ...(named ? { named } : {}),
+  };
+};

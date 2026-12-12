@@ -42,7 +42,11 @@ export const checkPayment = async (file: string | undefined, opts: CheckOptions,
   deps.out(`  Result        ${result.ok ? "allowed" : `refused: ${result.reason}`}`);
   deps.out(`                ${explanation}`);
   deps.out(
-    `  Remaining     ${describeRemaining(result.remaining, units, mandate?.period?.lengthUnit)}`,
+    `  Remaining     ${
+      mandate
+        ? describeRemaining(result.remaining, units, mandate.period?.lengthUnit)
+        : "none: there is no mandate rule to pay with"
+    }`,
   );
   if (!result.ok) throw new RefusedPayment();
 };

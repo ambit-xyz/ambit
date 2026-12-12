@@ -5,6 +5,7 @@ import { MandateInstallError, UnsupportedAsset } from "./errors.js";
 import {
   accountMandates,
   checkOnChain,
+  createAccount,
   findOnChain,
   installPlan,
   isPrunable,
@@ -63,6 +64,10 @@ const fakeChain = (rules: OnChainMandate[], over: Partial<ChainAdapter> = {}) =>
       calls.push("currentPosition");
       return AT;
     },
+    createAccount: async (owner) => {
+      calls.push(`createAccount ${owner.address}`);
+      return { account: "C-NEW", txHashes: ["a1"] };
+    },
     compile: (m) => {
       calls.push("compile");
       return { ok: true, compiled: { from: m } };
@@ -104,6 +109,15 @@ describe("positions", () => {
     expect(isPrunable(ends(1_001), 1_001)).toBe(false);
     expect(isPrunable(ends(1_000), 1_001)).toBe(true);
     expect(isPrunable(onChain({ installState: "incomplete" }), 1_001)).toBe(true);
+  });
+});
+
+describe("createAccount", () => {
+  it("creates an account for the owner, in one call", async () => {
+    const { adapter, calls } = fakeChain([]);
+    const owner = { address: "G-OWNER", sign: async () => new Uint8Array(64) };
+    expect(await createAccount(adapter, owner)).toEqual({ account: "C-NEW", txHashes: ["a1"] });
+    expect(calls).toEqual(["createAccount G-OWNER"]);
   });
 });
 

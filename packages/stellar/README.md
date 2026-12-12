@@ -44,6 +44,7 @@ adapter.refusalReason("C…", [{ source: ambitPolicy, code: 9006 }]);
 // { reason: "payeeNotAllowed", errors: [{ source: ambitPolicy, code: 9006 }] }
 
 const owner = keypairSigner(secret); // or any OwnerSigner
+await adapter.createAccount(owner); // { account, txHashes }: the stock account, owner as its signer
 const at = await adapter.currentPosition();
 const compiled = adapter.compile(mandate, at); // { ok, compiled } or { ok: false, errors }
 await adapter.installMandate(compiled.compiled, owner); // { ruleRef, txHashes }

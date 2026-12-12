@@ -46,6 +46,7 @@ asking the owner and printing stay in the app.
 
 | Flow                                          | What it does                                                                                                                                |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createAccount(adapter, owner)`               | A new account managed only by the owner, who signs and pays; it starts with no mandate and no funds                                         |
 | `prepareCreate(adapter, mandate)`             | Compiles at the current position, reads the account's mandates once: `invalid`, `alreadyInstalled`, `duplicateAgent`, or a plan to install  |
 | `installPlan(plan, owner)`                    | Installs the plan; a failure throws `MandateInstallError`, which says whether anything is left on the chain                                 |
 | `findOnChain(adapter, query, { unreadable })` | The mandate a rule ID or a file's hash names, whether it has expired at the next position, or why it cannot be read                         |

@@ -1,6 +1,6 @@
 {
   "name": "@ambit-xyz/mandate",
-  "version": "0.1.0-rc.0",
+  "version": "0.1.0-rc.1",
   "description": "Mandate schema, validator, error codes and canonical hash. No network code, runs in browser and Node.",
   "license": "Apache-2.0",
   "repository": {

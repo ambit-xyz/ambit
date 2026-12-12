@@ -5,6 +5,7 @@ lists, revokes and exports mandates from a terminal.
 
 ```sh
 npm install -g @ambit-xyz/cli@next
+ambit account create --network stellar:testnet --owner alice
 ambit agent keygen --network stellar:testnet --out keys/research-agent
 ambit mandate create mandate.json --owner alice
 ambit mandate show mandates/research-agent-dec.json
@@ -24,6 +25,7 @@ key from `stellar keys`, so it needs the [Stellar CLI](https://developers.stella
 
 | Command                                                              | What it does                                                                                                                                                                                 |
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account create --network <id>`                                      | Creates a smart account whose only signer for managing mandates is the owner, who signs and pays the fee, after one question. It starts with no mandate and no funds                         |
 | `agent keygen --network <id> --out <path>`                           | Makes a new agent key. Writes the secret to `--out`, a new file only your user can read, and prints the public key as the mandate's `signer` field                                           |
 | `mandate create <file> [--out <path>]`                               | Validates and compiles the mandate, shows it in words, asks, installs it signed by the owner, then copies the file to `--out`                                                                |
 | `mandate show <file>`                                                | Finds the rule that holds the file's hash and shows it as the chain enforces it: caps, amount spent in the window, end, install state                                                        |
@@ -45,7 +47,7 @@ needs only `--network` and `--out`.
 
 ## The owner key
 
-`create`, `revoke` and `prune` are signed by the owner, and the owner's account pays the network
+`account create`, `mandate create`, `revoke` and `prune` are signed by the owner, and the owner's account pays the network
 fees.
 
 - `--owner <name>`: a named identity in the chain's key store. On Stellar, an identity of
@@ -114,7 +116,7 @@ decimals, so:
 The CLI talks to a chain only through `ChainAdapter` and `ChainModule` from `@ambit-xyz/core`. It keeps
 one `ChainModule` per chain package (`[stellarChain]`) and picks it by the network's namespace, so
 a new chain adds one entry to that list. It builds the adapter and hands it to the owner flows of
-`@ambit-xyz/core` (`prepareCreate`, `prepareRevoke`, `preparePrune`, `findOnChain`, `checkOnChain`,
+`@ambit-xyz/core` (`createAccount`, `prepareCreate`, `prepareRevoke`, `preparePrune`, `findOnChain`, `checkOnChain`,
 `accountMandates`), which hold every check. The CLI itself reads files and keys, prints the plan,
 asks, and prints the result. The module also makes agent keys (`generateAgentKey`) and
 names its key store's command (`keyStore`) for `--owner <name>`: the CLI runs that command, so a

@@ -205,6 +205,15 @@ export const prepareCreate = async (
 export const installPlan = (plan: CreatePlan, owner: OwnerSigner): Promise<InstallResult> =>
   plan.adapter.installMandate(plan.compiled, owner);
 
+/**
+ * Creates an account for `owner`, who is its only signer for managing mandates and pays the fee.
+ * One step: nothing on the chain needs checking first, and the app asks the owner before it calls.
+ */
+export const createAccount = (
+  adapter: ChainAdapter,
+  owner: OwnerSigner,
+): Promise<{ account: string; txHashes: string[] }> => adapter.createAccount(owner);
+
 /** A mandate rule to remove. Nothing is signed yet. */
 export type RevokePlan = {
   adapter: ChainAdapter;

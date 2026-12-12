@@ -64,6 +64,7 @@ describe("readMandate", () => {
         lengthUnit: "ledger",
         history: [{ amount: 3n * UNIT, position: 5914026 }],
         maxPayments: 815,
+        named: "1h",
       },
       validUntil: {
         position: 5931303,

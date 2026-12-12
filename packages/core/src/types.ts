@@ -1,3 +1,4 @@
+import type { Period as MandatePeriod } from "@ambit-xyz/mandate";
 import type { ChainError } from "./adapter.js";
 import type { ChainId } from "./chain.js";
 
@@ -23,6 +24,8 @@ export type Period = {
   history: PeriodEntry[];
   /** Payments the chain keeps per window, or null if it has no such limit. */
   maxPayments: number | null;
+  /** The mandate period this window stands for, when its length is one the chain package compiles. */
+  named?: MandatePeriod;
 };
 
 /** A mandate as a chain enforces it, in plain types that every chain package returns. */

@@ -49,6 +49,7 @@ const onChain = (over: Partial<OnChainMandate> = {}): OnChainMandate => ({
     // Leaves the window at AT.position + 500.
     history: [{ amount: 3n * UNIT, position: AT.position + 500 - 17280 }],
     maxPayments: 815,
+    named: "1d",
   },
   validUntil: { position: AT.position + 1000, unit: "ledger", approxTime: "2026-11-20T01:23:20Z" },
   installState: "complete",
@@ -84,6 +85,10 @@ const fakeChain = (rules: OnChainMandate[] = []) => {
       const adapter: ChainAdapter = {
         chain: opts.network,
         currentPosition: async () => AT,
+        createAccount: async (owner) => {
+          writes.push({ fn: "createAccount", owner: owner.address, args: [] });
+          return { account: "C-NEW-ACCOUNT", txHashes: ["h0"] };
+        },
         compile: (m, at) => real.compile(m, at),
         findMandate: (account, hash) => {
           reads.push("find");
@@ -195,6 +200,36 @@ describe("--version", () => {
     const r = await cli(["--version"], fakeChain(), { version: "1.2.3" });
     expect(r.code).toBe(0);
     expect(r.out).toBe("1.2.3");
+  });
+});
+
+describe("account create", () => {
+  const args = ["account", "create", "--network", NETWORK, "--owner-file"];
+
+  it("creates an account the owner manages, after a preview", async () => {
+    const chain = fakeChain();
+    const r = await cli([...args, ownerFile, "--yes"], chain);
+    expect(r.err).toBe("");
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(`managed only by the owner ${OWNER.address}`);
+    expect(r.out).toContain(`Created account C-NEW-ACCOUNT on ${NETWORK}.`);
+    expect(r.out).toContain("Transactions: h0");
+    expect(chain.writes).toEqual([{ fn: "createAccount", owner: OWNER.address, args: [] }]);
+  });
+
+  it("asks first and creates nothing unless the owner says yes", async () => {
+    const chain = fakeChain();
+    const r = await cli([...args, ownerFile], chain, { interactive: true, answers: ["n"] });
+    expect(r.questions).toEqual(["Create this account? [y/N] "]);
+    expect(r.code).toBe(1);
+    expect(chain.writes).toEqual([]);
+  });
+
+  it("needs a network and the owner", async () => {
+    const noNetwork = await cli(["account", "create", "--owner-file", ownerFile, "--yes"]);
+    expect(noNetwork.code).toBe(1);
+    const noOwner = await cli(["account", "create", "--network", NETWORK, "--yes"]);
+    expect(noOwner.err).toContain("pass --owner <name> or --owner-file <path>");
   });
 });
 
@@ -421,8 +456,16 @@ describe("mandate show", () => {
     expect(r.code).toBe(0);
     expect(r.out).toContain(`Rule          1 on ${basic.account}`);
     expect(r.out).toContain(`${HASH} (matches the file)`);
-    expect(r.out).toContain("at most 100 USDC per 17280 ledgers, 3 USDC spent");
-    expect(r.out).toContain("ledger 1001000");
+    expect(r.out).toContain("at most 100 USDC per day (17280 ledgers), 3 USDC spent");
+    // The file is the one installed, so its end is the one the owner asked for.
+    expect(r.out).toContain(`Valid until   ${basic.validUntil} as in the file, ledger 1001000`);
+  });
+
+  it("names a period cap by its length when it is no mandate period", async () => {
+    const odd = onChain();
+    if (odd.period) odd.period = { ...odd.period, length: 1000, named: undefined };
+    const r = await cli(["mandate", "show", mandateFile], fakeChain([odd]));
+    expect(r.out).toContain("at most 100 USDC per 1000 ledgers");
   });
 
   it("says so when no rule holds the mandate", async () => {
@@ -460,6 +503,8 @@ describe("mandate show", () => {
     const r = await cli([...args, "--network", NETWORK], fakeChain([onChain()]));
     expect(r.code).toBe(0);
     expect(r.out).toContain(`Hash          ${HASH}\n`);
+    // No file: the end is the chain's position, and an estimate of its time to the minute.
+    expect(r.out).toContain("Valid until   about 2026-11-20T01:23Z, ledger 1001000");
   });
 });
 
@@ -605,7 +650,7 @@ describe("check", () => {
     expect(r.code).toBe(1);
     expect(r.out).toContain("Rule          none");
     expect(r.out).toContain("refused: ruleNotFound");
-    expect(r.out).toContain("Remaining     at most nothing per payment");
+    expect(r.out).toContain("Remaining     none: there is no mandate rule to pay with");
   });
 
   it("checks the ledger after the last closed one", async () => {
@@ -685,8 +730,8 @@ describe("mandate list", () => {
     expect(r.code).toBe(0);
     expect(r.out).toContain(`3 mandates on ${basic.account} (${NETWORK}):`);
     expect(r.out).toMatch(/Rule\s+State\s+Asset\s+Ends\s+Agent\s+Hash/);
-    expect(r.out).toMatch(/\n {2}1 +active +USDC +about 2026-11-20T01:23:20Z/);
-    expect(r.out).toMatch(/\n {2}2 +expired +USDC +about 2026-11-19T23:59:10Z/);
+    expect(r.out).toMatch(/\n {2}1 +active +USDC +about 2026-11-20T01:23Z/);
+    expect(r.out).toMatch(/\n {2}2 +expired +USDC +about 2026-11-19T23:59Z/);
     expect(r.out).toMatch(/\n {2}3 +incomplete +USDC/);
     expect(r.out).toContain(HASH.slice(0, 16));
     expect(r.out).toContain(

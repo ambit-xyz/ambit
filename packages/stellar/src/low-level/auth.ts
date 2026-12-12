@@ -9,7 +9,6 @@ import {
   Address,
   BASE_FEE,
   hash,
-  type Keypair,
   Operation,
   rpc,
   scValToNative,
@@ -21,16 +20,11 @@ import type { StellarNetworkConfig } from "../network.js";
 import { ed25519ExternalSigner } from "./account.js";
 import { chainErrors, contractErrorCodes, rpcServer } from "./rpc.js";
 import { addr, struct, u32 } from "./scval.js";
+import { type Signing, signerOf } from "./signing.js";
 
 const sha256 = (data: Buffer): Buffer => hash(data);
 
-/** A key that signs: a Keypair held here, or an `OwnerSigner` whose key stays with the caller. */
-export type Signing = Keypair | OwnerSigner;
-
-const signerOf = (key: Signing): OwnerSigner =>
-  "address" in key
-    ? key
-    : { address: key.publicKey(), sign: async (message) => key.sign(Buffer.from(message)) };
+export type { Signing };
 
 /**
  * An ed25519 key that is an External signer on `account`, used under the rules `ruleIds`.

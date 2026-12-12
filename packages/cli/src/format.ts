@@ -2,6 +2,7 @@ import {
   type ChainPosition,
   isExpiredAt,
   type OnChainMandate,
+  type Period as PeriodCap,
   periodWindow,
 } from "@ambit-xyz/core";
 import { fromBaseUnits, type Mandate, type Period } from "@ambit-xyz/mandate";
@@ -36,13 +37,46 @@ export const describeMandate = (m: Mandate, hash: string) =>
     ["Per period", `at most ${m.limits.maxPerPeriod} ${m.asset.symbol} ${PER[m.limits.period]}`],
     ["Payees", m.payees],
     ...(m.validFrom ? [["Valid from", m.validFrom] as [string, string]] : []),
-    // The chain counts time in blocks, not seconds.
-    ["Valid until", `about ${m.validUntil}`],
+    ["Valid until", m.validUntil],
     ["Description", m.description],
   ]);
 
-/** A mandate as the chain holds it. `localHash` is the hash of the file it is compared with. */
-export const describeOnChain = (m: OnChainMandate, at: ChainPosition, localHash?: string) => {
+/**
+ * An estimated time, to the minute. The chain counts positions, and turning one into a time is an
+ * estimate that can be off by seconds or more, so seconds would claim too much.
+ */
+const approx = (time: string) => `about ${time.slice(0, 16)}Z`;
+
+/** A period cap's window: its mandate period when it is one, and its length on the chain. */
+const window = (p: PeriodCap) =>
+  p.named ? `${PER[p.named]} (${p.length} ${p.lengthUnit}s)` : `per ${p.length} ${p.lengthUnit}s`;
+
+/**
+ * Where the mandate ends: the time the owner asked for when the file is the one installed, else
+ * an estimate, and always the position the chain holds.
+ */
+const endWords = (m: OnChainMandate, localHash?: string, fileEnd?: string) => {
+  const end = m.validUntil;
+  if (end === null) return "no end";
+  const time =
+    fileEnd !== undefined && m.mandateHash === localHash
+      ? `${fileEnd} as in the file, `
+      : end.approxTime
+        ? `${approx(end.approxTime)}, `
+        : "";
+  return `${time}${end.unit} ${end.position}`;
+};
+
+/**
+ * A mandate as the chain holds it. `localHash` is the hash of the file it is compared with, and
+ * `fileEnd` that file's `validUntil`: when the hashes match, it is the end the owner asked for.
+ */
+export const describeOnChain = (
+  m: OnChainMandate,
+  at: ChainPosition,
+  localHash?: string,
+  fileEnd?: string,
+) => {
   const amount = (v: bigint) => `${fromBaseUnits(v, m.decimals)} ${m.asset.symbol}`;
   const hash =
     localHash === undefined
@@ -50,7 +84,6 @@ export const describeOnChain = (m: OnChainMandate, at: ChainPosition, localHash?
       : m.mandateHash === localHash
         ? `${m.mandateHash} (matches the file)`
         : `${m.mandateHash} (does NOT match the file, whose hash is ${localHash})`;
-  const end = m.validUntil;
   // A payment made now runs in the next position, as `check` assumes.
   const next = at.position + 1;
   return table([
@@ -68,17 +101,14 @@ export const describeOnChain = (m: OnChainMandate, at: ChainPosition, localHash?
     [
       "Per period",
       m.period
-        ? `at most ${amount(m.period.limit)} per ${m.period.length} ${m.period.lengthUnit}s, ` +
+        ? `at most ${amount(m.period.limit)} ${window(m.period)}, ` +
           `${amount(periodWindow(m.period, next).spent)} spent in the current window`
         : "no cap",
     ],
     ["Payees", m.payees],
     [
       "Valid until",
-      end === null
-        ? "no end"
-        : `${end.approxTime ? `about ${end.approxTime.replace(/\.000Z$/, "Z")}, ` : ""}${end.unit} ${end.position}` +
-          (isExpiredAt(m, next) ? " (expired)" : ""),
+      `${endWords(m, localHash, fileEnd)}${isExpiredAt(m, next) ? " (expired)" : ""}`,
     ],
   ]);
 };
@@ -87,9 +117,7 @@ export const describeOnChain = (m: OnChainMandate, at: ChainPosition, localHash?
 const ends = (m: OnChainMandate) => {
   const end = m.validUntil;
   if (end === null) return "no end";
-  return end.approxTime
-    ? `about ${end.approxTime.replace(/\.000Z$/, "Z")}`
-    : `${end.unit} ${end.position}`;
+  return end.approxTime ? approx(end.approxTime) : `${end.unit} ${end.position}`;
 };
 
 /** `active`, or why the agent can no longer pay with it or pays without a period cap. */

@@ -1,4 +1,5 @@
 import { Command, CommanderError, Option } from "commander";
+import { accountCreate } from "./account.js";
 import { agentKeygen } from "./agent.js";
 import { checkPayment, RefusedPayment } from "./check.js";
 import { CliError, type Deps } from "./io.js";
@@ -110,6 +111,20 @@ export const run = async (argv: string[], deps: Deps): Promise<number> => {
       .requiredOption("--ap2", "as an AP2 Intent Mandate (a field mapping, not a credential)")
       .option("--out <path>", "file to write (default: print it)"),
   ).action((file: string, opts) => exportMandate(file, opts, deps));
+
+  signing(
+    program
+      .command("account")
+      .description("smart accounts")
+      .command("create")
+      .description("create an account the owner manages; the owner signs and pays the network fee")
+      .requiredOption("--network <id>", "CAIP-2 network ID, such as stellar:testnet")
+      .option(
+        "--config <path>",
+        "network config file (default: the networks.json this CLI was released with, not one in the current folder)",
+      )
+      .option("--rpc-url <url>", "RPC endpoint to use instead of the config's"),
+  ).action((opts) => accountCreate(opts, deps));
 
   program
     .command("agent")

@@ -2,7 +2,6 @@ import { type ChainId, required } from "@ambit-xyz/core";
 import {
   Address,
   BASE_FEE,
-  type Keypair,
   Operation,
   rpc,
   StrKey,
@@ -10,8 +9,10 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import type { StellarNetworkConfig } from "../network.js";
+import type { InvokeServer } from "./auth.js";
 import { ChainReadError, type ReadOptions, type Rpc, rpcServer } from "./rpc.js";
 import { native, toHex, u32 } from "./scval.js";
+import { type Signing, signerOf } from "./signing.js";
 
 /** OpenZeppelin `Signer::External(verifier, key_data)` for an ed25519 key. */
 export const ed25519ExternalSigner = (verifier: string, publicKey: string): xdr.ScVal =>
@@ -25,22 +26,26 @@ export type DeployResult = { account: string; txHash: string; ledger: number };
 
 /**
  * Deploys the stock OpenZeppelin account build with one ed25519 owner signer and no policies.
- * The constructor creates only the Default rule (id 0). `source` pays the fee and is the deployer.
+ * The constructor creates only the Default rule (id 0). `source` pays the fee and is the deployer:
+ * a Keypair, or an `OwnerSigner` whose key stays with the caller.
  */
 export const deployAccount = async (opts: {
   network: ChainId;
   config: StellarNetworkConfig;
-  source: Keypair;
+  source: Signing;
   ownerPublicKey: string;
   salt?: Buffer;
+  /** The adapter's server, so its reads and writes share one. Defaults to `config.rpcUrl`'s. */
+  server?: InvokeServer;
 }): Promise<DeployResult> => {
   const { network, config } = opts;
-  const server = rpcServer(config, network);
+  const source = signerOf(opts.source);
+  const server = opts.server ?? rpcServer(config, network);
   const wasmHash = required(config.accountWasmHash, "accountWasmHash", network);
   const verifier = required(config.verifiers.ed25519, "verifiers.ed25519", network);
 
   const op = Operation.createCustomContract({
-    address: new Address(opts.source.publicKey()),
+    address: new Address(source.address),
     wasmHash: Buffer.from(wasmHash, "hex"),
     salt: opts.salt ?? Buffer.from(crypto.getRandomValues(new Uint8Array(32))),
     constructorArgs: [
@@ -49,7 +54,7 @@ export const deployAccount = async (opts: {
     ],
   });
 
-  const sourceAccount = await server.getAccount(opts.source.publicKey());
+  const sourceAccount = await server.getAccount(source.address);
   const tx = new TransactionBuilder(sourceAccount, {
     fee: BASE_FEE,
     networkPassphrase: config.networkPassphrase,
@@ -58,8 +63,13 @@ export const deployAccount = async (opts: {
     .setTimeout(120)
     .build();
 
-  const prepared = await server.prepareTransaction(tx);
-  prepared.sign(opts.source);
+  const simulated = await server.simulateTransaction(tx);
+  if (rpc.Api.isSimulationError(simulated)) {
+    throw new Error(`deploy refused in simulation: ${simulated.error}`);
+  }
+  const prepared = rpc.assembleTransaction(tx, simulated).build();
+  const signature = await source.sign(prepared.hash());
+  prepared.addSignature(source.address, Buffer.from(signature).toString("base64"));
   const sent = await server.sendTransaction(prepared);
   if (sent.status === "ERROR") {
     throw new Error(`deploy rejected: ${sent.errorResult?.toXDR("base64") ?? "no result"}`);

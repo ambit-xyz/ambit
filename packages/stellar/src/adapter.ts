@@ -12,7 +12,12 @@ import {
 import { xdr } from "@stellar/stellar-sdk";
 import { type CompiledMandate, type CompileResult, compile, LEDGER_SECONDS } from "./compile.js";
 import { install, type RemoveSteps, removeRule, type Sent } from "./install.js";
-import { type ContextRule, getContextRule, instanceU32 } from "./low-level/account.js";
+import {
+  type ContextRule,
+  deployAccount,
+  getContextRule,
+  instanceU32,
+} from "./low-level/account.js";
 import { type InvokeResult, type InvokeServer, invoke } from "./low-level/auth.js";
 import {
   type AmbitConfig,
@@ -386,6 +391,18 @@ export const stellarAdapter = (
     async currentPosition() {
       const latest = await rpc.latestLedger();
       return { position: latest.sequence, time: latest.closeTime };
+    },
+
+    // The stock OpenZeppelin account build from the config, with the owner as its one signer.
+    async createAccount(owner) {
+      const { account, txHash } = await deployAccount({
+        network,
+        config,
+        ...server,
+        source: owner,
+        ownerPublicKey: owner.address,
+      });
+      return { account, txHashes: [txHash] };
     },
 
     compile: (mandate, at): CompileResult =>

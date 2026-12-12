@@ -28,6 +28,11 @@ export interface ChainAdapter {
   readonly chain: ChainId;
   currentPosition(): Promise<ChainPosition>;
   /**
+   * Creates an account whose only signer for managing mandates is `owner`, who also pays the fee.
+   * It starts with no mandate and no funds.
+   */
+  createAccount(owner: OwnerSigner): Promise<{ account: string; txHashes: string[] }>;
+  /**
    * Turns a mandate into what this chain installs, as of `at`. Pass the same `at` to the preview
    * and to the install so they match. The chain package types the result.
    */

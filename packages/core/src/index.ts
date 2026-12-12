@@ -25,6 +25,7 @@ export {
   type CreateCheck,
   type CreatePlan,
   checkOnChain,
+  createAccount,
   type FoundMandate,
   findOnChain,
   installPlan,

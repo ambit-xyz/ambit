@@ -28,7 +28,7 @@ import { type OwnerOptions, ownerSigner } from "./owner.js";
 export type NetworkOptions = { network?: string; config?: string; rpcUrl?: string };
 /** A rule named directly, for when the mandate file is lost. */
 export type RuleOptions = { account?: string; rule?: string };
-type Signing = OwnerOptions & { yes?: boolean };
+export type Signing = OwnerOptions & { yes?: boolean };
 
 const readMandateFile = async (file: string) => {
   const text = await readFile(file, "utf8");
@@ -51,7 +51,10 @@ const readConfig = async (opts: NetworkOptions, deps: Deps): Promise<unknown> =>
   }
 };
 
-const networkOf = (mandate: Record<string, unknown> | undefined, opts: NetworkOptions): ChainId => {
+export const networkOf = (
+  mandate: Record<string, unknown> | undefined,
+  opts: NetworkOptions,
+): ChainId => {
   const network = opts.network ?? mandate?.network;
   if (typeof network !== "string") {
     throw new CliError(
@@ -61,7 +64,7 @@ const networkOf = (mandate: Record<string, unknown> | undefined, opts: NetworkOp
   return network;
 };
 
-const connect = async (network: ChainId, opts: NetworkOptions, deps: Deps) => {
+export const connect = async (network: ChainId, opts: NetworkOptions, deps: Deps) => {
   const module = chainModuleFor(deps.modules, network);
   const entry = networkEntry(await readConfig(opts, deps), network);
   const adapter = module.createAdapter({
@@ -72,7 +75,7 @@ const connect = async (network: ChainId, opts: NetworkOptions, deps: Deps) => {
   return { network, module, adapter };
 };
 
-const confirm = async (question: string, yes: boolean | undefined, deps: Deps) => {
+export const confirm = async (question: string, yes: boolean | undefined, deps: Deps) => {
   if (yes) return;
   if (!deps.interactive) {
     throw new CliError("no terminal to confirm on: check the preview, then run again with --yes");
@@ -81,7 +84,7 @@ const confirm = async (question: string, yes: boolean | undefined, deps: Deps) =
   if (answer !== "y" && answer !== "yes") throw new CliError("cancelled, nothing was signed");
 };
 
-const listHashes = (label: string, hashes: string[]) =>
+export const listHashes = (label: string, hashes: string[]) =>
   hashes.length ? `${label}: ${hashes.join(", ")}` : `${label}: none`;
 
 /**
@@ -233,7 +236,9 @@ export const queryOf = async (
     ...(opts.rule === undefined ? {} : { ruleRef: opts.rule }),
     ...(localHash === undefined ? {} : { mandateHash: localHash }),
   };
-  return { chain, query, localHash };
+  // What the owner asked for. The chain holds the end as a position, only roughly a time.
+  const fileEnd = typeof local?.validUntil === "string" ? local.validUntil : undefined;
+  return { chain, query, localHash, fileEnd };
 };
 
 /**
@@ -271,11 +276,11 @@ export const showMandate = async (
   opts: NetworkOptions & RuleOptions,
   deps: Deps,
 ) => {
-  const { chain, query, localHash } = await queryOf(file, opts, deps);
+  const { chain, query, localHash, fileEnd } = await queryOf(file, opts, deps);
   const found = await readingOne(findOnChain(chain.adapter, query), chain.network, file);
   const { mandate, ruleRef } = found;
   if (!mandate || ruleRef === null) throw notFound(found, opts, localHash);
-  deps.out(describeOnChain(mandate, found.at, localHash));
+  deps.out(describeOnChain(mandate, found.at, localHash, fileEnd));
   if (found.expired) {
     deps.out("");
     deps.out(
@@ -390,7 +395,7 @@ export const revokeMandate = async (
   opts: NetworkOptions & RuleOptions & Signing,
   deps: Deps,
 ) => {
-  const { chain, query, localHash } = await queryOf(file, opts, deps);
+  const { chain, query, localHash, fileEnd } = await queryOf(file, opts, deps);
   const checked = await prepareRevoke(chain.adapter, query);
   if (!checked.ok) {
     if (checked.reason === "notFound") throw notFound(checked.found, opts, localHash);
@@ -403,7 +408,7 @@ export const revokeMandate = async (
   const owner = await ownerSigner(opts, chain.network, chain.module, deps);
   deps.out(
     mandate
-      ? describeOnChain(mandate, at, localHash)
+      ? describeOnChain(mandate, at, localHash, fileEnd)
       : `  Rule ${ruleRef} on ${account} is on ${unreadable?.contract}, an asset the network config does not list, so its details cannot be shown.`,
   );
   deps.out("");
