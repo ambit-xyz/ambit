@@ -1,6 +1,6 @@
 {
   "name": "@ambit-xyz/stellar",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0",
   "description": "Everything that knows Stellar: mandate compiler, network config, low-level RPC and signing helpers.",
   "license": "Apache-2.0",
   "repository": {
