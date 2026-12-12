@@ -24,8 +24,12 @@ export type Period = {
   history: PeriodEntry[];
   /** Payments the chain keeps per window, or null if it has no such limit. */
   maxPayments: number | null;
-  /** The mandate period this window stands for, when its length is one the chain package compiles. */
-  named?: MandatePeriod;
+  /**
+   * The period of the mandate format (`1h`, `1d`, `7d`, `30d`) that `length` stands for. The chain
+   * keeps only the length, such as 720 ledgers; the chain package maps it back to the period it
+   * compiles to that length. Absent when the length is none of them, as for a rule made elsewhere.
+   */
+  mandatePeriod?: MandatePeriod;
 };
 
 /** A mandate as a chain enforces it, in plain types that every chain package returns. */

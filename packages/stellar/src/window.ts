@@ -12,7 +12,8 @@ export const MAX_HISTORY_ENTRIES = 815;
 
 /** The spending limit's data as the chain-neutral period cap. Positions are ledgers. */
 export const toPeriod = (data: SpendingLimitData): Period => {
-  const named = (Object.keys(PERIOD_LEDGERS) as (keyof typeof PERIOD_LEDGERS)[]).find(
+  // The chain keeps only the window length. Map it back to the mandate period compiled to it.
+  const mandatePeriod = (Object.keys(PERIOD_LEDGERS) as (keyof typeof PERIOD_LEDGERS)[]).find(
     (p) => PERIOD_LEDGERS[p] === data.periodLedgers,
   );
   return {
@@ -21,6 +22,6 @@ export const toPeriod = (data: SpendingLimitData): Period => {
     lengthUnit: "ledger",
     history: data.history.map((entry) => ({ amount: entry.amount, position: entry.ledger })),
     maxPayments: MAX_HISTORY_ENTRIES,
-    ...(named ? { named } : {}),
+    ...(mandatePeriod ? { mandatePeriod } : {}),
   };
 };

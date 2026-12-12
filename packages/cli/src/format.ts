@@ -49,7 +49,9 @@ const approx = (time: string) => `about ${time.slice(0, 16)}Z`;
 
 /** A period cap's window: its mandate period when it is one, and its length on the chain. */
 const window = (p: PeriodCap) =>
-  p.named ? `${PER[p.named]} (${p.length} ${p.lengthUnit}s)` : `per ${p.length} ${p.lengthUnit}s`;
+  p.mandatePeriod
+    ? `${PER[p.mandatePeriod]} (${p.length} ${p.lengthUnit}s)`
+    : `per ${p.length} ${p.lengthUnit}s`;
 
 /**
  * Where the mandate ends: the time the owner asked for when the file is the one installed, else

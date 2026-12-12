@@ -49,7 +49,7 @@ const onChain = (over: Partial<OnChainMandate> = {}): OnChainMandate => ({
     // Leaves the window at AT.position + 500.
     history: [{ amount: 3n * UNIT, position: AT.position + 500 - 17280 }],
     maxPayments: 815,
-    named: "1d",
+    mandatePeriod: "1d",
   },
   validUntil: { position: AT.position + 1000, unit: "ledger", approxTime: "2026-11-20T01:23:20Z" },
   installState: "complete",
@@ -463,7 +463,7 @@ describe("mandate show", () => {
 
   it("names a period cap by its length when it is no mandate period", async () => {
     const odd = onChain();
-    if (odd.period) odd.period = { ...odd.period, length: 1000, named: undefined };
+    if (odd.period) odd.period = { ...odd.period, length: 1000, mandatePeriod: undefined };
     const r = await cli(["mandate", "show", mandateFile], fakeChain([odd]));
     expect(r.out).toContain("at most 100 USDC per 1000 ledgers");
   });
