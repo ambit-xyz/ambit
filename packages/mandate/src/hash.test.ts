@@ -7,8 +7,8 @@ const FIXTURES = new URL("../../../tests/fixtures/mandates/", import.meta.url);
 const read = (path: string): unknown =>
   JSON.parse(readFileSync(new URL(path, FIXTURES), "utf8")) as unknown;
 
-// Expected hashes were computed outside this code (Python `json.dumps(sort_keys=True,
-// separators=(",", ":"), ensure_ascii=False)` + SHA-256). For mandates, which hold only objects,
+// Expected hashes are written by `scripts/compile-vectors.py`, outside this code (Python
+// `json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=False)` + SHA-256). For mandates, which hold only objects,
 // arrays and strings, that output is the same as RFC 8785.
 const vectors = read("hash-vectors.json") as { fixture: string; sha256: string }[];
 const basic = read("valid/basic.json") as Mandate;

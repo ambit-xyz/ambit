@@ -1,0 +1,45 @@
+name: e2e
+
+# The rule matrix on Stellar testnet: every rule a mandate sets, allowed and refused, with each
+# refusal also sent as a transaction so it fails on the ledger. Each run builds ambit-policy from
+# this commit and deploys it with fresh stock account, verifier and spending-limit contracts, so
+# it never depends on an address already on testnet. Keys are created per run and funded by
+# friendbot. No secrets are used.
+#
+# Not a required check: testnet resets and RPC outages can fail it without a code change. The job
+# summary links every transaction it sent.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # rustup reads rust-toolchain.toml and installs the pinned toolchain and wasm target.
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: stellar/stellar-cli@v27.1.0
+      - run: stellar contract build
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:e2e

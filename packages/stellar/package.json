@@ -1,0 +1,43 @@
+{
+  "name": "@ambit-xyz/stellar",
+  "version": "0.1.0-rc.1",
+  "description": "Everything that knows Stellar: mandate compiler, network config, low-level RPC and signing helpers.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ambit-xyz/ambit.git",
+    "directory": "packages/stellar"
+  },
+  "homepage": "https://github.com/ambit-xyz/ambit/tree/main/packages/stellar#readme",
+  "bugs": "https://github.com/ambit-xyz/ambit/issues",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./low-level": {
+      "types": "./dist/low-level/index.d.ts",
+      "import": "./dist/low-level/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test:testnet": "tsc -b && vitest run --config vitest.testnet.config.ts"
+  },
+  "dependencies": {
+    "@ambit-xyz/core": "workspace:*",
+    "@ambit-xyz/mandate": "workspace:*",
+    "@noble/hashes": "2.4.0",
+    "@stellar/stellar-sdk": "16.4.1"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

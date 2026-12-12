@@ -1,0 +1,687 @@
+{
+  "description": "Pre-check parity table. Each row is one payment by the agent under a mandate. The TypeScript pre-check must return `expected` and `remaining`; the Rust test runs the same payment through a real account, ambit-policy and the stock spending limit, and it must end with the contract error code `chain` (0: it settles; null: the chain is never asked, the row is checked off-chain only). `stricter` explains a row where the pre-check refuses a payment the chain would accept, or names another reason than the chain. All ledgers are offsets from `start`, the ledger the mandate is installed at. Amounts are base units (1 unit = 10000000). Addresses are names: `payee` and `payee2` are on the default list, `stranger` is not.",
+  "start": 1000,
+  "defaults": {
+    "mandate": {
+      "payees": ["payee", "payee2"],
+      "maxPerPayment": "100000000",
+      "periodCap": "250000000",
+      "period": 720,
+      "validUntil": 17280,
+      "state": "active"
+    },
+    "payment": {
+      "at": 1,
+      "to": "payee",
+      "amount": "10000000",
+      "asset": "mandate",
+      "network": "mandate",
+      "file": "same"
+    }
+  },
+  "rows": [
+    {
+      "name": "a payment inside the mandate",
+      "expected": "ok",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 0
+    },
+    {
+      "name": "exactly the cap per payment",
+      "payment": {
+        "amount": "100000000"
+      },
+      "expected": "ok",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 0
+    },
+    {
+      "name": "the second payee on the list",
+      "payment": {
+        "to": "payee2"
+      },
+      "expected": "ok",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 0
+    },
+    {
+      "name": "one base unit above the cap per payment",
+      "payment": {
+        "amount": "100000001"
+      },
+      "expected": "amountAboveCap",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 9008
+    },
+    {
+      "name": "zero",
+      "payment": {
+        "amount": "0"
+      },
+      "expected": "amountNotPositive",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 9007
+    },
+    {
+      "name": "a negative amount",
+      "payment": {
+        "amount": "-1"
+      },
+      "expected": "amountNotPositive",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 9007
+    },
+    {
+      "name": "a payee not on the list",
+      "payment": {
+        "to": "stranger"
+      },
+      "expected": "payeeNotAllowed",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 9006
+    },
+    {
+      "name": "a payee not on the list, above the cap per payment: the payee is checked first",
+      "payment": {
+        "to": "stranger",
+        "amount": "100000001"
+      },
+      "expected": "payeeNotAllowed",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 9006
+    },
+    {
+      "name": "a payee not on the list, over the period cap: ambit-policy runs before the spending limit",
+      "history": [
+        {
+          "at": 0,
+          "amount": "100000000"
+        },
+        {
+          "at": 1,
+          "amount": "100000000"
+        }
+      ],
+      "payment": {
+        "at": 2,
+        "to": "stranger",
+        "amount": "60000000"
+      },
+      "expected": "payeeNotAllowed",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "50000000",
+        "periodResetsAt": 720
+      },
+      "chain": 9006
+    },
+    {
+      "name": "above the cap per payment with the period full: the cap per payment is checked first",
+      "history": [
+        {
+          "at": 0,
+          "amount": "100000000"
+        },
+        {
+          "at": 1,
+          "amount": "100000000"
+        },
+        {
+          "at": 2,
+          "amount": "50000000"
+        }
+      ],
+      "payment": {
+        "at": 3,
+        "amount": "100000001"
+      },
+      "expected": "amountAboveCap",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "0",
+        "periodResetsAt": 720
+      },
+      "chain": 9008
+    },
+    {
+      "name": "zero with the period full",
+      "history": [
+        {
+          "at": 0,
+          "amount": "100000000"
+        },
+        {
+          "at": 1,
+          "amount": "100000000"
+        },
+        {
+          "at": 2,
+          "amount": "50000000"
+        }
+      ],
+      "payment": {
+        "at": 3,
+        "amount": "0"
+      },
+      "expected": "amountNotPositive",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "0",
+        "periodResetsAt": 720
+      },
+      "chain": 9007
+    },
+    {
+      "name": "a payment that fills the period cap exactly",
+      "history": [
+        {
+          "at": 0,
+          "amount": "100000000"
+        },
+        {
+          "at": 1,
+          "amount": "100000000"
+        }
+      ],
+      "payment": {
+        "at": 2,
+        "amount": "50000000"
+      },
+      "expected": "ok",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "50000000",
+        "periodResetsAt": 720
+      },
+      "chain": 0
+    },
+    {
+      "name": "one base unit over the period cap",
+      "history": [
+        {
+          "at": 0,
+          "amount": "100000000"
+        },
+        {
+          "at": 1,
+          "amount": "100000000"
+        }
+      ],
+      "payment": {
+        "at": 2,
+        "amount": "50000001"
+      },
+      "expected": "periodCapReached",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "50000000",
+        "periodResetsAt": 720
+      },
+      "chain": 3221
+    },
+    {
+      "name": "any amount once the period cap is used",
+      "history": [
+        {
+          "at": 0,
+          "amount": "100000000"
+        },
+        {
+          "at": 1,
+          "amount": "100000000"
+        },
+        {
+          "at": 2,
+          "amount": "50000000"
+        }
+      ],
+      "payment": {
+        "at": 3,
+        "amount": "1"
+      },
+      "expected": "periodCapReached",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "0",
+        "periodResetsAt": 720
+      },
+      "chain": 3221
+    },
+    {
+      "name": "one ledger before the oldest payment leaves the window",
+      "history": [
+        {
+          "at": 0,
+          "amount": "50000000"
+        },
+        {
+          "at": 1,
+          "amount": "100000000"
+        },
+        {
+          "at": 2,
+          "amount": "100000000"
+        }
+      ],
+      "payment": {
+        "at": 719,
+        "amount": "50000000"
+      },
+      "expected": "periodCapReached",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "0",
+        "periodResetsAt": 720
+      },
+      "chain": 3221
+    },
+    {
+      "name": "the ledger the oldest payment leaves the window: only its amount is freed",
+      "history": [
+        {
+          "at": 0,
+          "amount": "50000000"
+        },
+        {
+          "at": 1,
+          "amount": "100000000"
+        },
+        {
+          "at": 2,
+          "amount": "100000000"
+        }
+      ],
+      "payment": {
+        "at": 720,
+        "amount": "50000000"
+      },
+      "expected": "ok",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "50000000",
+        "periodResetsAt": 721
+      },
+      "chain": 0
+    },
+    {
+      "name": "the same ledger, one base unit more than was freed",
+      "history": [
+        {
+          "at": 0,
+          "amount": "50000000"
+        },
+        {
+          "at": 1,
+          "amount": "100000000"
+        },
+        {
+          "at": 2,
+          "amount": "100000000"
+        }
+      ],
+      "payment": {
+        "at": 720,
+        "amount": "50000001"
+      },
+      "expected": "periodCapReached",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "50000000",
+        "periodResetsAt": 721
+      },
+      "chain": 3221
+    },
+    {
+      "name": "after a quiet period the whole cap is back, although the cached total still counts the old payments",
+      "history": [
+        {
+          "at": 0,
+          "amount": "100000000"
+        },
+        {
+          "at": 1,
+          "amount": "100000000"
+        },
+        {
+          "at": 2,
+          "amount": "50000000"
+        }
+      ],
+      "payment": {
+        "at": 800,
+        "amount": "100000000"
+      },
+      "expected": "ok",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 0
+    },
+    {
+      "name": "on the end ledger itself",
+      "mandate": {
+        "validUntil": 100
+      },
+      "payment": {
+        "at": 100
+      },
+      "expected": "ok",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 0
+    },
+    {
+      "name": "one ledger after the end",
+      "mandate": {
+        "validUntil": 100
+      },
+      "payment": {
+        "at": 101
+      },
+      "expected": "expired",
+      "remaining": {
+        "perPayment": "0",
+        "period": "0",
+        "periodResetsAt": null
+      },
+      "chain": 3002
+    },
+    {
+      "name": "a mandate with no end",
+      "mandate": {
+        "validUntil": null
+      },
+      "payment": {
+        "at": 5000
+      },
+      "expected": "ok",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 0
+    },
+    {
+      "name": "a revoked mandate",
+      "mandate": {
+        "state": "revoked"
+      },
+      "history": [
+        {
+          "at": 0,
+          "amount": "10000000"
+        }
+      ],
+      "expected": "ruleNotFound",
+      "remaining": {
+        "perPayment": "0",
+        "period": "0",
+        "periodResetsAt": null
+      },
+      "chain": 3000
+    },
+    {
+      "name": "a revoked mandate, paying another asset: the missing rule is found first",
+      "mandate": {
+        "state": "revoked"
+      },
+      "payment": {
+        "asset": "other"
+      },
+      "expected": "ruleNotFound",
+      "remaining": {
+        "perPayment": "0",
+        "period": "0",
+        "periodResetsAt": null
+      },
+      "chain": 3000
+    },
+    {
+      "name": "another asset",
+      "payment": {
+        "asset": "other"
+      },
+      "expected": "assetMismatch",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 3002
+    },
+    {
+      "name": "another asset after the end: the asset is checked first",
+      "mandate": {
+        "validUntil": 100
+      },
+      "payment": {
+        "asset": "other",
+        "at": 101
+      },
+      "expected": "assetMismatch",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 3002
+    },
+    {
+      "name": "another network",
+      "payment": {
+        "network": "other"
+      },
+      "expected": "networkMismatch",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": null
+    },
+    {
+      "name": "a mandate without its period cap",
+      "mandate": {
+        "state": "noLimit"
+      },
+      "expected": "incomplete",
+      "remaining": {
+        "perPayment": "0",
+        "period": "0",
+        "periodResetsAt": null
+      },
+      "chain": 0,
+      "stricter": "the chain lets an incomplete mandate pay with no period limit; the pre-check does not use it"
+    },
+    {
+      "name": "a mandate without its period cap, to a payee not on the list",
+      "mandate": {
+        "state": "noLimit"
+      },
+      "payment": {
+        "to": "stranger"
+      },
+      "expected": "incomplete",
+      "remaining": {
+        "perPayment": "0",
+        "period": "0",
+        "periodResetsAt": null
+      },
+      "chain": 9006,
+      "stricter": "the pre-check refuses an incomplete mandate before looking at the payee"
+    },
+    {
+      "name": "a mandate without its period cap, after the end: the end is checked first",
+      "mandate": {
+        "state": "noLimit",
+        "validUntil": 100
+      },
+      "payment": {
+        "at": 101
+      },
+      "expected": "expired",
+      "remaining": {
+        "perPayment": "0",
+        "period": "0",
+        "periodResetsAt": null
+      },
+      "chain": 3002
+    },
+    {
+      "name": "a local mandate file that is out of date",
+      "payment": {
+        "file": "stale"
+      },
+      "expected": "hashMismatch",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 0,
+      "stricter": "the chain does not know the local file; an out-of-date file means the agent works from other limits than the chain"
+    },
+    {
+      "name": "an out-of-date file and a payee not on the list: the file is checked first",
+      "payment": {
+        "file": "stale",
+        "to": "stranger"
+      },
+      "expected": "hashMismatch",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "250000000",
+        "periodResetsAt": null
+      },
+      "chain": 9006,
+      "stricter": "the chain does not know the local file"
+    },
+    {
+      "name": "an out-of-date file after the end: the end is checked first",
+      "mandate": {
+        "validUntil": 100
+      },
+      "payment": {
+        "file": "stale",
+        "at": 101
+      },
+      "expected": "expired",
+      "remaining": {
+        "perPayment": "0",
+        "period": "0",
+        "periodResetsAt": null
+      },
+      "chain": 3002
+    },
+    {
+      "name": "815 payments in the window: the spending limit keeps no more",
+      "mandate": {
+        "periodCap": "10000000000"
+      },
+      "history": [
+        {
+          "at": 0,
+          "amount": "1",
+          "count": 815
+        }
+      ],
+      "payment": {
+        "at": 1,
+        "amount": "1"
+      },
+      "expected": "periodHistoryFull",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "9999999185",
+        "periodResetsAt": 720
+      },
+      "chain": 3224
+    },
+    {
+      "name": "815 payments that also fill the period cap: the cap is checked first",
+      "mandate": {
+        "periodCap": "815"
+      },
+      "history": [
+        {
+          "at": 0,
+          "amount": "1",
+          "count": 815
+        }
+      ],
+      "payment": {
+        "at": 1,
+        "amount": "1"
+      },
+      "expected": "periodCapReached",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "0",
+        "periodResetsAt": 720
+      },
+      "chain": 3221
+    },
+    {
+      "name": "815 payments, once they have left the window",
+      "mandate": {
+        "periodCap": "10000000000"
+      },
+      "history": [
+        {
+          "at": 0,
+          "amount": "1",
+          "count": 815
+        }
+      ],
+      "payment": {
+        "at": 720,
+        "amount": "1"
+      },
+      "expected": "ok",
+      "remaining": {
+        "perPayment": "100000000",
+        "period": "10000000000",
+        "periodResetsAt": null
+      },
+      "chain": 0
+    }
+  ]
+}

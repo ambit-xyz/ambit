@@ -1,4 +1,4 @@
-import { MANDATE_VERSION } from "@ambit/mandate";
+import { MANDATE_VERSION } from "@ambit-xyz/mandate";
 
 export default function Home() {
   return (

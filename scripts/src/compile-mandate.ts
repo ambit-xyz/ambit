@@ -1,33 +1,33 @@
-// Compiles a mandate JSON file with `@ambit/mandate` and prints the result. Sends nothing and
+// Compiles a mandate JSON file with `@ambit-xyz/stellar` and prints the result. Sends nothing and
 // needs no key: it only shows what the owner's two install calls would contain.
 //
 //   pnpm compile:mandate                      # lists the fixtures
 //   pnpm compile:mandate basic                # a fixture, by any unique part of its name
-//   pnpm compile:mandate <mandate.json> [--network testnet]
+//   pnpm compile:mandate <mandate.json> [--network stellar:testnet]
 //   pnpm compile:mandate <mandate.json> --ledger 1000000 --now 2026-11-20T00:00:00Z
 //
 // The mandate is a file path or the name of a fixture in `tests/fixtures/mandates/valid/` or
-// Without `--ledger` and `--now`, the latest ledger and its close time are read from the network's
-// RPC.
+// `tests/fixtures/mandates/invalid/`. Without `--ledger` and `--now`, the latest ledger and its
+// close time are read from the network's RPC.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { compile } from "@ambit/mandate";
-import { rpc } from "@stellar/stellar-sdk";
-import { isNetworkName, loadNetwork, required } from "./network.js";
+import { compile, type StellarNetworkConfig } from "@ambit-xyz/stellar";
+import { createRpc } from "@ambit-xyz/stellar/low-level";
+import { loadNetwork, required, TESTNET } from "./network.js";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
-    network: { type: "string", default: "testnet" },
+    network: { type: "string", default: "stellar:testnet" },
     ledger: { type: "string" },
     now: { type: "string" },
   },
 });
 
 const USAGE =
-  "usage: pnpm compile:mandate <fixture name | mandate.json> [--network testnet] [--ledger N --now ISO]";
+  "usage: pnpm compile:mandate <fixture name | mandate.json> [--network stellar:testnet] [--ledger N --now ISO]";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const FIXTURES = resolve(ROOT, "tests/fixtures/mandates");
@@ -66,21 +66,24 @@ if (!file) {
   console.log(`${USAGE}\n\nFixtures in tests/fixtures/mandates/:\n${list(fixtures())}`);
   process.exit(0);
 }
-const network = values.network ?? "testnet";
-if (!isNetworkName(network)) fail(`unknown network: ${network}`);
+const network = values.network ?? TESTNET;
 if ((values.ledger === undefined) !== (values.now === undefined)) {
   fail("pass --ledger and --now together, or neither to read them from the network");
 }
-const config = loadNetwork(network);
+let config: StellarNetworkConfig;
+try {
+  config = loadNetwork(network);
+} catch (e) {
+  fail((e as Error).message);
+}
 
 /** The ledger to count from and its time, given on the command line or read together from RPC. */
 const startingPoint = async (): Promise<{ currentLedger: number; now: Date }> => {
   if (values.ledger !== undefined && values.now !== undefined) {
     return { currentLedger: Number(values.ledger), now: new Date(values.now) };
   }
-  const server = new rpc.Server(required(config.rpcUrl, "rpcUrl", network));
-  const latest = await server.getLatestLedger();
-  return { currentLedger: latest.sequence, now: new Date(Number(latest.closeTime) * 1000) };
+  const latest = await createRpc(config, network).latestLedger();
+  return { currentLedger: latest.sequence, now: latest.closeTime };
 };
 
 const path = findMandate(file);
@@ -91,7 +94,7 @@ const result = compile(mandate, {
   network,
   now,
   currentLedger,
-  usdcSac: required(config.usdcSac, "usdcSac", network),
+  assets: config.assets,
   ed25519Verifier: required(config.verifiers.ed25519, "verifiers.ed25519", network),
   ambitPolicy: required(config.policies.ambitPolicy, "policies.ambitPolicy", network),
   spendingLimit: required(config.policies.spendingLimit, "policies.spendingLimit", network),

@@ -27,3 +27,6 @@ CLAUDE.local.md
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Copy of config/networks.json, written only while the CLI package is packed
+packages/cli/networks.json

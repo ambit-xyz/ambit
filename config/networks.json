@@ -1,10 +1,15 @@
 {
-  "testnet": {
+  "stellar:testnet": {
     "networkPassphrase": "Test SDF Network ; September 2015",
     "rpcUrl": "https://soroban-testnet.stellar.org",
     "friendbotUrl": "https://friendbot.stellar.org",
-    "usdcIssuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
-    "usdcSac": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "assets": {
+      "USDC": {
+        "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+        "contract": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "decimals": 7
+      }
+    },
     "accountWasmHash": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
     "ambitPolicyWasmHash": "036e054d62703b397d43e8554ac57c14f3b0116c81f6f5ddb12c487a23647522",
     "verifiers": {
@@ -16,12 +21,13 @@
       "ambitPolicy": "CCDDPMZCUOVF6Z7OZOJ2PRJ4J2POV645G5IZCEAIYRVPDN6KBCN2AELA"
     }
   },
-  "mainnet": {
+  "stellar:pubnet": {
     "networkPassphrase": "Public Global Stellar Network ; September 2015",
     "rpcUrl": null,
     "friendbotUrl": null,
-    "usdcIssuer": null,
-    "usdcSac": null,
+    "assets": {
+      "USDC": { "issuer": null, "contract": null, "decimals": 7, "pilotCap": "100" }
+    },
     "accountWasmHash": "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1",
     "ambitPolicyWasmHash": null,
     "verifiers": { "ed25519": null, "webauthn": null },

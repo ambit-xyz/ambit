@@ -1,22 +1,26 @@
 # Network config
 
 `networks.json` is the single place for per-network addresses. Every package reads it, nothing
-hardcodes an address.
+hardcodes an address. Networks are keyed by CAIP-2 chain ID: `stellar:testnet`, `stellar:pubnet`.
 
 - `null` means not filled yet. Code must refuse to run on a network with a `null` it needs.
-- `usdcIssuer`, `usdcSac`: USDC issuer and its Stellar Asset Contract ID.
+- `assets`: the assets a network supports, keyed by symbol. A mandate can only use an asset listed
+  here. Fields every chain shares: `contract` (the asset's on-chain identifier, on Stellar its
+  Stellar Asset Contract), `decimals`, and `pilotCap` (the largest `maxPerPeriod` on a pilot
+  network; an asset without one cannot be used there). Stellar adds `issuer`. An asset whose
+  `contract` is `null` is not deployed yet and is not supported.
 - `accountWasmHash`: the stock OpenZeppelin v0.8.0 `multisig-account-example` build.
   The CLI and dashboard refuse accounts with any other hash.
 - `ambitPolicyWasmHash`: SHA-256 of the `ambit-policy` WASM deployed at `policies.ambitPolicy`.
 - `verifiers`, `policies`: deployed contract addresses.
-- `mainnet.rpcUrl`: provider not chosen yet.
+- `stellar:pubnet` `rpcUrl`: provider not chosen yet.
 
 ## Sources (testnet, checked 2026-11-19)
 
 | Field                                                    | Source                                                                                                                        |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `usdcIssuer`                                             | [Circle USDC contract addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses)                           |
-| `usdcSac`                                                | `stellar contract id asset --network testnet --asset USDC:<usdcIssuer>`                                                       |
+| `assets.USDC.issuer`                                     | [Circle USDC contract addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses)                           |
+| `assets.USDC.contract`                                   | `stellar contract id asset --network testnet --asset USDC:<issuer>`                                                           |
 | `accountWasmHash`, `verifiers`, `policies.spendingLimit` | Testnet deployments published by [Smart Account Kit](https://github.com/stellar/smart-account-kit) for `stellar-accounts` 0.8 |
 
 `policies.ambitPolicy` and `ambitPolicyWasmHash` are written by `pnpm deploy:policy --write`

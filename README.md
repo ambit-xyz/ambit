@@ -8,17 +8,23 @@ so a payment outside the mandate never moves funds. Every attempt is written to 
 
 ```
 contracts/ambit-policy   Rust, Soroban policy: payee allow-list, cap per payment, transfer only
-packages/mandate         mandate schema, validator, hash, compiler (no network code)
-packages/core            network config, RPC, account reader, pre-check
-packages/sdk             ambit.fetch(), x402 and MPP adapters
-packages/evidence        evidence writer, hash chain verify, export
-packages/mcp             MCP server
-packages/cli             `ambit` command
-apps/dashboard           owner dashboard (Next.js, static export)
+packages/mandate         mandate schema, validator, hash; names no chain (no network code)
+packages/core            shared types, ChainAdapter and ChainModule, network config helpers,
+                         pre-check (no network code)
+packages/stellar         everything that knows Stellar: profile, compiler, adapter, RPC, signing
+packages/cli             `ambit` command: agent keys, mandates, payment check
+packages/sdk             ambit.fetch(), x402 and MPP adapters (not built yet)
+packages/evidence        evidence writer, hash chain verify, export (not built yet)
+packages/mcp             MCP server (not built yet)
+apps/dashboard           owner dashboard, Next.js static export (not built yet)
 config/networks.json     per-network addresses
-scripts/                 deploy scripts (smart account on testnet)
-tests/                   e2e and shared fixtures
+scripts/                 deploy scripts (smart account, ambit-policy), mandate compile tool
+spike/                   throwaway testnet experiments, not part of the workspace
+tests/e2e                rule matrix and CLI on testnet, against contracts deployed per run
+tests/fixtures           tables shared by the Rust and TypeScript tests
 ```
+
+Licensed under Apache-2.0: see `LICENSE`.
 
 ## Requirements
 
@@ -36,7 +42,8 @@ pnpm test             # vitest
 pnpm lint             # biome
 pnpm dashboard:dev
 pnpm test:testnet     # needs network, deploys a fresh account on testnet
-pnpm deploy:account --network testnet --owner G...
+pnpm test:e2e         # needs network and `stellar contract build`, see tests/e2e/README.md
+pnpm deploy:account --network stellar:testnet --owner G...
 
 cargo test            # contracts
 stellar contract build

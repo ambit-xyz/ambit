@@ -1,8 +1,9 @@
 {
-  "name": "@ambit/dashboard",
+  "name": "@ambit-xyz/dashboard",
   "version": "0.0.0",
   "private": true,
   "description": "Owner dashboard: passkey via Smart Account Kit, mandates, spending and evidence views. Static export.",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "dev": "next dev",
@@ -10,9 +11,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@ambit/core": "workspace:*",
-    "@ambit/evidence": "workspace:*",
-    "@ambit/mandate": "workspace:*",
+    "@ambit-xyz/core": "workspace:*",
+    "@ambit-xyz/evidence": "workspace:*",
+    "@ambit-xyz/mandate": "workspace:*",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"

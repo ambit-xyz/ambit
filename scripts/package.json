@@ -1,18 +1,20 @@
 {
-  "name": "@ambit/scripts",
+  "name": "@ambit-xyz/scripts",
   "version": "0.0.0",
   "private": true,
   "description": "Deploy and maintenance scripts. Not published.",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "build": "tsc -b",
-    "deploy:account": "tsx src/deploy-account.ts",
-    "deploy:policy": "tsx src/deploy-policy.ts",
-    "compile:mandate": "tsc -b ../packages/mandate && tsx src/compile-mandate.ts",
-    "test:testnet": "vitest run --config vitest.testnet.config.ts"
+    "deploy:account": "tsc -b && tsx src/deploy-account.ts",
+    "deploy:policy": "tsc -b && tsx src/deploy-policy.ts",
+    "compile:mandate": "tsc -b && tsx src/compile-mandate.ts"
   },
   "dependencies": {
-    "@ambit/mandate": "workspace:*",
+    "@ambit-xyz/core": "workspace:*",
+    "@ambit-xyz/mandate": "workspace:*",
+    "@ambit-xyz/stellar": "workspace:*",
     "@stellar/stellar-sdk": "16.4.1"
   },
   "devDependencies": {

@@ -23,13 +23,13 @@ importers:
 
   apps/dashboard:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@ambit/evidence':
+      '@ambit-xyz/evidence':
         specifier: workspace:*
         version: link:../../packages/evidence
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../../packages/mandate
       next:
@@ -57,31 +57,31 @@ importers:
 
   packages/cli:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../core
-      '@ambit/evidence':
-        specifier: workspace:*
-        version: link:../evidence
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../mandate
-      '@ambit/sdk':
+      '@ambit-xyz/stellar':
         specifier: workspace:*
-        version: link:../sdk
+        version: link:../stellar
+      commander:
+        specifier: 15.1.0
+        version: 15.1.0
 
   packages/core:
     dependencies:
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../mandate
 
   packages/evidence:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../core
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../mandate
 
@@ -96,30 +96,51 @@ importers:
 
   packages/mcp:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../core
-      '@ambit/evidence':
+      '@ambit-xyz/evidence':
         specifier: workspace:*
         version: link:../evidence
-      '@ambit/sdk':
+      '@ambit-xyz/sdk':
         specifier: workspace:*
         version: link:../sdk
 
   packages/sdk:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../core
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../mandate
 
+  packages/stellar:
+    dependencies:
+      '@ambit-xyz/core':
+        specifier: workspace:*
+        version: link:../core
+      '@ambit-xyz/mandate':
+        specifier: workspace:*
+        version: link:../mandate
+      '@noble/hashes':
+        specifier: 2.4.0
+        version: 2.4.0
+      '@stellar/stellar-sdk':
+        specifier: 16.4.1
+        version: 16.4.1
+
   scripts:
     dependencies:
-      '@ambit/mandate':
+      '@ambit-xyz/core':
+        specifier: workspace:*
+        version: link:../packages/core
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../packages/mandate
+      '@ambit-xyz/stellar':
+        specifier: workspace:*
+        version: link:../packages/stellar
       '@stellar/stellar-sdk':
         specifier: 16.4.1
         version: 16.4.1
@@ -127,6 +148,21 @@ importers:
       tsx:
         specifier: 4.23.15
         version: 4.23.15
+
+  tests/e2e:
+    dependencies:
+      '@ambit-xyz/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@ambit-xyz/mandate':
+        specifier: workspace:*
+        version: link:../../packages/mandate
+      '@ambit-xyz/stellar':
+        specifier: workspace:*
+        version: link:../../packages/stellar
+      '@stellar/stellar-sdk':
+        specifier: 16.4.1
+        version: 16.4.1
 
 packages:
 
@@ -820,6 +856,10 @@ packages:
   commander@14.0.3:
     resolution: {integrity: sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw==}
     engines: {node: '>=20'}
+
+  commander@15.1.0:
+    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
+    engines: {node: '>=22.12.0'}
 
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
@@ -1752,6 +1792,8 @@ snapshots:
       delayed-stream: 1.0.0
 
   commander@14.0.3: {}
+
+  commander@15.1.0: {}
 
   csstype@3.2.3: {}
 
