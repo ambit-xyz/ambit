@@ -4,7 +4,7 @@ The `ambit` command. An owner makes the agent's key, writes a mandate JSON, then
 lists, revokes and exports mandates from a terminal.
 
 ```sh
-npm install -g @ambit-xyz/cli@next
+npm install -g @ambit-xyz/cli
 ambit account create --network stellar:testnet --owner alice
 ambit agent keygen --network stellar:testnet --out keys/research-agent
 ambit mandate create mandate.json --owner alice
@@ -16,7 +16,7 @@ ambit mandate prune mandates/research-agent-dec.json --owner alice
 ambit mandate export mandates/research-agent-dec.json --ap2
 ```
 
-Node 22.12 or later. Release candidates are published under the `next` tag. `--owner` reads a
+Node 22.12 or later. `--owner` reads a
 key from `stellar keys`, so it needs the [Stellar CLI](https://developers.stellar.org/docs/tools/cli);
 `--owner-file` does not. From a clone of this repository, run `pnpm build` and then
 `pnpm ambit <command>` instead.

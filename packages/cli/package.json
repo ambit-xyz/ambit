@@ -1,6 +1,6 @@
 {
   "name": "@ambit-xyz/cli",
-  "version": "0.1.0-rc.1",
+  "version": "0.1.0",
   "description": "The ambit command line tool.",
   "license": "Apache-2.0",
   "repository": {
