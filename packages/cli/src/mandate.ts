@@ -19,8 +19,8 @@ import {
   prunePlan,
   revokePlan,
   UnsupportedAsset,
-} from "@ambit/core";
-import { type Mandate, MESSAGES, mandateHash, validateMandate } from "@ambit/mandate";
+} from "@ambit-xyz/core";
+import { type Mandate, MESSAGES, mandateHash, validateMandate } from "@ambit-xyz/mandate";
 import { describeMandate, describeOnChain, listOnChain, toAp2 } from "./format.js";
 import { CliError, type Deps } from "./io.js";
 import { type OwnerOptions, ownerSigner } from "./owner.js";

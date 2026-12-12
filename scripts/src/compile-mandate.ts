@@ -1,4 +1,4 @@
-// Compiles a mandate JSON file with `@ambit/stellar` and prints the result. Sends nothing and
+// Compiles a mandate JSON file with `@ambit-xyz/stellar` and prints the result. Sends nothing and
 // needs no key: it only shows what the owner's two install calls would contain.
 //
 //   pnpm compile:mandate                      # lists the fixtures
@@ -13,8 +13,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { compile, type StellarNetworkConfig } from "@ambit/stellar";
-import { createRpc } from "@ambit/stellar/low-level";
+import { compile, type StellarNetworkConfig } from "@ambit-xyz/stellar";
+import { createRpc } from "@ambit-xyz/stellar/low-level";
 import { loadNetwork, required, TESTNET } from "./network.js";
 
 const { values, positionals } = parseArgs({

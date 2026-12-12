@@ -6,7 +6,7 @@ import {
   periodWindow,
   UnsupportedAccount,
   UnsupportedAsset,
-} from "@ambit/core";
+} from "@ambit-xyz/core";
 import { Keypair, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
 import { type SendAsOwner, stellar, stellarAdapter } from "../src/adapter.js";

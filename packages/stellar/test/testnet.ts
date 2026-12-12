@@ -1,6 +1,6 @@
 // Test helpers for the testnet suite. Not part of the package.
 import { readFileSync } from "node:fs";
-import { type ChainId, networkEntry, required } from "@ambit/core";
+import { type ChainId, networkEntry, required } from "@ambit-xyz/core";
 import { type StellarNetworkConfig, stellarConfig } from "../src/network.js";
 
 export { required };

@@ -45,7 +45,7 @@ pnpm compile:mandate expired --ledger 1000000 --now 2026-11-20T00:00:00Z   # off
 pnpm compile:mandate ./my-mandate.json                   # any mandate file
 ```
 
-Runs `compile` from `@ambit/stellar` on a mandate and prints the result: the rule, the
+Runs `compile` from `@ambit-xyz/stellar` on a mandate and prints the result: the rule, the
 `ambit-policy` params and the spending-limit params of the two owner calls that would install it,
 or the validation errors (exit code 1). Nothing is sent and no key is needed.
 
@@ -74,7 +74,7 @@ python3 scripts/compile-vectors.py --check   # check the committed vectors are c
 ```
 
 Writes `tests/fixtures/mandates/hash-vectors.json` and `compile-vectors.json`: the expected
-mandate hash (`@ambit/mandate`) and `compile()` output (`@ambit/stellar`) for every fixture in
+mandate hash (`@ambit-xyz/mandate`) and `compile()` output (`@ambit-xyz/stellar`) for every fixture in
 `tests/fixtures/mandates/valid/`. It is a second implementation of the hash and compile rules in
 Python's standard library, sharing no code with the package, so the tests compare against values
 the package did not produce. Run it after

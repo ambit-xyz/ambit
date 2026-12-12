@@ -1,7 +1,7 @@
 // Network plumbing shared by the global setup and the test files.
 import { appendFileSync, readFileSync } from "node:fs";
-import { type ChainId, networkEntry, required } from "@ambit/core";
-import { type StellarNetworkConfig, stellarConfig } from "@ambit/stellar";
+import { type ChainId, networkEntry, required } from "@ambit-xyz/core";
+import { type StellarNetworkConfig, stellarConfig } from "@ambit-xyz/stellar";
 import {
   BASE_FEE,
   type Keypair,

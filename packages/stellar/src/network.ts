@@ -1,5 +1,5 @@
-import { isObject, NETWORKS_FILE, networkAssets } from "@ambit/core";
-import type { AssetInfo } from "@ambit/mandate";
+import { isObject, NETWORKS_FILE, networkAssets } from "@ambit-xyz/core";
+import type { AssetInfo } from "@ambit-xyz/mandate";
 import { StrKey } from "@stellar/stellar-sdk";
 
 /** One `stellar:*` entry of config/networks.json, checked. `null` means not deployed yet. */
@@ -51,7 +51,7 @@ const checkKeys = (value: Record<string, unknown>, allowed: readonly string[], a
   }
 };
 
-/** Checks one `stellar:*` entry, as `networkEntry` returns it from `@ambit/core`. */
+/** Checks one `stellar:*` entry, as `networkEntry` returns it from `@ambit-xyz/core`. */
 export const stellarConfig = (entry: Record<string, unknown>): StellarNetworkConfig => {
   checkKeys(entry, [...Object.keys(FIELDS), ...Object.keys(GROUPS), "assets"], "");
   for (const [field, check] of Object.entries(FIELDS)) {

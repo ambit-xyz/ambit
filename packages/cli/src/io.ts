@@ -1,7 +1,9 @@
 import { execFile } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
-import type { ChainModule } from "@ambit/core";
-import { stellarChain } from "@ambit/stellar";
+import { fileURLToPath } from "node:url";
+import type { ChainModule } from "@ambit-xyz/core";
+import { stellarChain } from "@ambit-xyz/stellar";
 
 /** Everything a command touches besides its arguments and files. Tests replace it. */
 export type Deps = {
@@ -16,6 +18,8 @@ export type Deps = {
   ask: (question: string) => Promise<string>;
   /** Used when `--config` is not given. */
   defaultConfig: URL;
+  /** Printed by `--version`. */
+  version?: string;
 };
 
 /** A message for the user, with optional detail lines. Printed without a stack trace. */
@@ -47,6 +51,18 @@ const keyStoreReader =
       });
     });
 
+/**
+ * The network config used when `--config` is not given. An installed package carries a copy of
+ * the repository's `config/networks.json`, written when it is packed. Run from the repository,
+ * there is no copy and the repository's own file is read.
+ */
+const defaultConfig = (): URL => {
+  const packaged = new URL("../networks.json", import.meta.url);
+  return existsSync(fileURLToPath(packaged))
+    ? packaged
+    : new URL("../../../config/networks.json", import.meta.url);
+};
+
 /** The chain packages this CLI is built with. A new chain adds one entry. */
 const MODULES: readonly ChainModule[] = [stellarChain];
 
@@ -66,6 +82,10 @@ export const nodeDeps = (): Deps => ({
       rl.close();
     }
   },
-  // From dist/ or src/ of this package to the repo's config.
-  defaultConfig: new URL("../../../config/networks.json", import.meta.url),
+  defaultConfig: defaultConfig(),
+  version: (
+    JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+      version: string;
+    }
+  ).version,
 });

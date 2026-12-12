@@ -1,5 +1,5 @@
-import { type ChainId, required } from "@ambit/core";
-import type { StellarNetworkConfig } from "@ambit/stellar";
+import { type ChainId, required } from "@ambit-xyz/core";
+import type { StellarNetworkConfig } from "@ambit-xyz/stellar";
 
 /** Funds a testnet G-address through friendbot. */
 export const fundWithFriendbot = async (

@@ -1,4 +1,4 @@
-import type { ChainProfile } from "@ambit/mandate";
+import type { ChainProfile } from "@ambit-xyz/mandate";
 import { StrKey } from "@stellar/stellar-sdk";
 
 /** What a mandate's fields look like on Stellar. `validateMandate` takes it in its context. */

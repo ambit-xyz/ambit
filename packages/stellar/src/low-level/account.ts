@@ -1,4 +1,4 @@
-import { type ChainId, required } from "@ambit/core";
+import { type ChainId, required } from "@ambit-xyz/core";
 import {
   Address,
   BASE_FEE,

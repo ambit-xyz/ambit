@@ -16,7 +16,7 @@ const network = (cmd: Command) =>
     .option("--network <id>", "CAIP-2 network ID, such as stellar:testnet (default: the mandate's)")
     .option(
       "--config <path>",
-      "network config file (default: config/networks.json of the Ambit repository the CLI runs from, not of the current folder)",
+      "network config file (default: the networks.json this CLI was released with, not one in the current folder)",
     )
     .option("--rpc-url <url>", "RPC endpoint to use instead of the config's");
 
@@ -45,6 +45,7 @@ export const run = async (argv: string[], deps: Deps): Promise<number> => {
       writeOut: (text) => deps.out(text.replace(/\n$/, "")),
       writeErr: (text) => deps.err(text.replace(/\n$/, "")),
     });
+  if (deps.version !== undefined) program.version(deps.version);
   const mandate = program
     .command("mandate")
     .description("create, show, list, revoke, prune and export mandates");

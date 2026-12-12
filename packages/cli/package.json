@@ -1,23 +1,38 @@
 {
-  "name": "@ambit/cli",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@ambit-xyz/cli",
+  "version": "0.1.0-rc.0",
   "description": "The ambit command line tool.",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ambit-xyz/ambit.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/ambit-xyz/ambit/tree/main/packages/cli#readme",
+  "bugs": "https://github.com/ambit-xyz/ambit/issues",
   "type": "module",
   "bin": {
     "ambit": "./dist/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "networks.json"
   ],
   "scripts": {
-    "build": "tsc -b"
+    "build": "tsc -b",
+    "prepack": "cp ../../config/networks.json networks.json",
+    "postpack": "rm -f networks.json"
   },
   "dependencies": {
-    "@ambit/core": "workspace:*",
-    "@ambit/mandate": "workspace:*",
-    "@ambit/stellar": "workspace:*",
+    "@ambit-xyz/core": "workspace:*",
+    "@ambit-xyz/mandate": "workspace:*",
+    "@ambit-xyz/stellar": "workspace:*",
     "commander": "15.1.0"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

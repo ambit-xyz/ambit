@@ -1,11 +1,11 @@
-# @ambit/mandate
+# @ambit-xyz/mandate
 
 The `ambit-mandate/0` format: JSON Schema, validator, error codes and hash. No network
 or file code, runs in the browser and in Node. The format does not depend on a chain and this package names none: what an
 address or an amount looks like on a given chain comes from a chain profile (`ChainProfile`),
 which each chain package provides and the caller passes to the validator. The compiler that turns
 a mandate into what a chain installs is in that chain's package too: `stellarProfile` and
-`compile` in `@ambit/stellar` for Stellar.
+`compile` in `@ambit-xyz/stellar` for Stellar.
 
 ## Example
 
@@ -64,8 +64,8 @@ of December. More examples: `tests/fixtures/mandates/valid/`.
 ## Usage
 
 ```ts
-import { validateMandate } from "@ambit/mandate";
-import { stellarProfile } from "@ambit/stellar";
+import { validateMandate } from "@ambit-xyz/mandate";
+import { stellarProfile } from "@ambit-xyz/stellar";
 
 const result = validateMandate(JSON.parse(text), {
   network: "stellar:testnet",
@@ -83,7 +83,7 @@ if (!result.ok) {
 ## Hash
 
 ```ts
-import { mandateHash, mandateHashBytes } from "@ambit/mandate";
+import { mandateHash, mandateHashBytes } from "@ambit-xyz/mandate";
 
 mandateHash(mandate); // "57d1cc56c7cd0489a7ad98c4048efe4e7495218f58294582a7a1211b2f19c8b2"
 ```

@@ -1,5 +1,5 @@
-import { checkOnChain, type Remaining } from "@ambit/core";
-import { fromBaseUnits } from "@ambit/mandate";
+import { checkOnChain, type Remaining } from "@ambit-xyz/core";
+import { fromBaseUnits } from "@ambit-xyz/mandate";
 import { CliError, type Deps } from "./io.js";
 import { type NetworkOptions, queryOf, type RuleOptions, readingOne } from "./mandate.js";
 

@@ -5,7 +5,7 @@ import {
   invoke,
   sym,
   u32,
-} from "@ambit/stellar/low-level";
+} from "@ambit-xyz/stellar/low-level";
 import { xdr } from "@stellar/stellar-sdk";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { latestLedger, network } from "./chain.js";

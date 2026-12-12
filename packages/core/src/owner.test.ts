@@ -1,4 +1,4 @@
-import { type Mandate, mandateHash } from "@ambit/mandate";
+import { type Mandate, mandateHash } from "@ambit-xyz/mandate";
 import { describe, expect, it } from "vitest";
 import type { ChainAdapter, ChainPosition } from "./adapter.js";
 import { MandateInstallError, UnsupportedAsset } from "./errors.js";

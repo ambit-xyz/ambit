@@ -1,4 +1,4 @@
-# @ambit/core
+# @ambit-xyz/core
 
 Shared types, the `ChainAdapter` and `ChainModule` interfaces, helpers for the parsed network
 config, the payment pre-check and the owner's flows (create, show, list, check, revoke, prune). No
@@ -30,7 +30,7 @@ The caller reads `config/networks.json` and passes its parsed content, so the sa
 a bundled web app and in a Node program:
 
 ```ts
-import { networkAssets, networkEntry } from "@ambit/core";
+import { networkAssets, networkEntry } from "@ambit-xyz/core";
 
 const entry = networkEntry(JSON.parse(text), "stellar:testnet");
 const assets = networkAssets(entry); // [{ symbol: "USDC", contract: "C…", decimals: 7 }]
@@ -83,5 +83,5 @@ ended, incomplete) both amounts are zero and `periodResetsAt` is null. It is str
 two places, `incomplete` and `hashMismatch`. It explains refusals and saves fees; it is never the
 security boundary.
 
-`tests/fixtures/checks.json` pins which payment passes: `@ambit/stellar` runs every row through
+`tests/fixtures/checks.json` pins which payment passes: `@ambit-xyz/stellar` runs every row through
 `preCheck`, and the Rust tests run the same rows against the real account and policies.

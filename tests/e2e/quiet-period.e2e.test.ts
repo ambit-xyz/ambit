@@ -1,4 +1,4 @@
-import { createRpc, getSpendingLimitData } from "@ambit/stellar/low-level";
+import { createRpc, getSpendingLimitData } from "@ambit-xyz/stellar/low-level";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { network, waitPast } from "./chain.js";
 import { createWorld, UNIT, type World } from "./world.js";

@@ -1,4 +1,4 @@
-import type { MandateError } from "@ambit/mandate";
+import type { MandateError } from "@ambit-xyz/mandate";
 import type { ChainId } from "./chain.js";
 import type { OwnerSigner } from "./signer.js";
 import type { OnChainMandate, Refusal } from "./types.js";

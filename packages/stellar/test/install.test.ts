@@ -1,4 +1,4 @@
-import { MandateInstallError } from "@ambit/core";
+import { MandateInstallError } from "@ambit-xyz/core";
 import { describe, expect, it } from "vitest";
 import { type InstallSteps, install, SETTLE_MS, type Sent } from "../src/install.js";
 

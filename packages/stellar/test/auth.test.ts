@@ -1,4 +1,4 @@
-import type { OwnerSigner } from "@ambit/core";
+import type { OwnerSigner } from "@ambit-xyz/core";
 import {
   Account,
   Address,

@@ -1,4 +1,4 @@
-import { type ChainId, splitChainId } from "@ambit/mandate";
+import { type ChainId, splitChainId } from "@ambit-xyz/mandate";
 
 export type { ChainId };
 

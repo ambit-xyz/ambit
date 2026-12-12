@@ -10,7 +10,7 @@ import {
 import type { OnChainMandate } from "./types.js";
 
 // Which payment passes is pinned by the parity table (tests/fixtures/checks.json), run here by
-// @ambit/stellar and against the real contracts in Rust. These tests cover the sentences.
+// @ambit-xyz/stellar and against the real contracts in Rust. These tests cover the sentences.
 
 const UNIT = 10_000_000n;
 const mandate: OnChainMandate = {

@@ -1,4 +1,4 @@
-import type { ChainModule, OwnerSigner } from "@ambit/core";
+import type { ChainModule, OwnerSigner } from "@ambit-xyz/core";
 import { Keypair } from "@stellar/stellar-sdk";
 import { stellar } from "./adapter.js";
 import { stellarConfig } from "./network.js";

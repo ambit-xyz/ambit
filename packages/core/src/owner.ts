@@ -4,7 +4,7 @@
 // chain. A flow that writes comes in two steps: `prepare…` reads and checks, signs nothing and
 // returns a plan for the app to show; the second step carries the plan out with the owner's
 // signer, once the owner has agreed. Reading files and keys, asking and printing stay in the app.
-import { type Mandate, type MandateError, mandateHash, toBaseUnits } from "@ambit/mandate";
+import { type Mandate, type MandateError, mandateHash, toBaseUnits } from "@ambit-xyz/mandate";
 import type { ChainAdapter, ChainPosition, InstallResult } from "./adapter.js";
 import {
   type CheckResult,

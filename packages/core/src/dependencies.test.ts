@@ -13,7 +13,7 @@ const packages = readdirSync(PACKAGES).map((dir) => {
   return { dir, name: pkg.name, deps: Object.keys(pkg.dependencies ?? {}) };
 });
 const depsOf = (name: string) => packages.find((p) => p.name === name)?.deps ?? [];
-const ambit = (deps: string[]) => deps.filter((d) => d.startsWith("@ambit/"));
+const ambit = (deps: string[]) => deps.filter((d) => d.startsWith("@ambit-xyz/"));
 
 /** Non-test `.ts` files under a package's `src`, recursively. */
 const sources = (dir: string): string[] =>
@@ -24,35 +24,38 @@ const sources = (dir: string): string[] =>
 describe("package dependencies", () => {
   it("finds the packages", () => {
     expect(packages.map((p) => p.name)).toEqual(
-      expect.arrayContaining(["@ambit/mandate", "@ambit/core"]),
+      expect.arrayContaining(["@ambit-xyz/mandate", "@ambit-xyz/core"]),
     );
   });
 
-  it.each(packages.filter((p) => p.name !== "@ambit/stellar"))(
-    "$name has no Stellar library: only @ambit/stellar may",
+  it.each(packages.filter((p) => p.name !== "@ambit-xyz/stellar"))(
+    "$name has no Stellar library: only @ambit-xyz/stellar may",
     ({ deps }) => {
       expect(deps.filter((d) => d.startsWith("@stellar/"))).toEqual([]);
     },
   );
 
   it("mandate depends on no Ambit package", () => {
-    expect(ambit(depsOf("@ambit/mandate"))).toEqual([]);
+    expect(ambit(depsOf("@ambit-xyz/mandate"))).toEqual([]);
   });
 
   it("core depends on no Ambit package but mandate", () => {
-    expect(ambit(depsOf("@ambit/core")).filter((d) => d !== "@ambit/mandate")).toEqual([]);
+    expect(ambit(depsOf("@ambit-xyz/core")).filter((d) => d !== "@ambit-xyz/mandate")).toEqual([]);
   });
 
-  it.each(["@ambit/sdk", "@ambit/evidence"])("%s does not depend on a chain package", (name) => {
-    expect(depsOf(name)).not.toContain("@ambit/stellar");
-  });
+  it.each(["@ambit-xyz/sdk", "@ambit-xyz/evidence"])(
+    "%s does not depend on a chain package",
+    (name) => {
+      expect(depsOf(name)).not.toContain("@ambit-xyz/stellar");
+    },
+  );
 
   // The low-level entry exposes Stellar SDK types. Other packages use the plain main entry.
-  it.each(packages.filter((p) => p.name !== "@ambit/stellar").flatMap((p) => sources(p.dir)))(
-    "%s does not import @ambit/stellar/low-level",
+  it.each(packages.filter((p) => p.name !== "@ambit-xyz/stellar").flatMap((p) => sources(p.dir)))(
+    "%s does not import @ambit-xyz/stellar/low-level",
     (file) => {
       expect(readFileSync(new URL(file, PACKAGES), "utf8")).not.toContain(
-        "@ambit/stellar/low-level",
+        "@ambit-xyz/stellar/low-level",
       );
     },
   );

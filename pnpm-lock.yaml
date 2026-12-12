@@ -23,13 +23,13 @@ importers:
 
   apps/dashboard:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@ambit/evidence':
+      '@ambit-xyz/evidence':
         specifier: workspace:*
         version: link:../../packages/evidence
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../../packages/mandate
       next:
@@ -57,13 +57,13 @@ importers:
 
   packages/cli:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../core
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../mandate
-      '@ambit/stellar':
+      '@ambit-xyz/stellar':
         specifier: workspace:*
         version: link:../stellar
       commander:
@@ -72,16 +72,16 @@ importers:
 
   packages/core:
     dependencies:
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../mandate
 
   packages/evidence:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../core
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../mandate
 
@@ -96,31 +96,31 @@ importers:
 
   packages/mcp:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../core
-      '@ambit/evidence':
+      '@ambit-xyz/evidence':
         specifier: workspace:*
         version: link:../evidence
-      '@ambit/sdk':
+      '@ambit-xyz/sdk':
         specifier: workspace:*
         version: link:../sdk
 
   packages/sdk:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../core
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../mandate
 
   packages/stellar:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../core
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../mandate
       '@noble/hashes':
@@ -132,13 +132,13 @@ importers:
 
   scripts:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../packages/core
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../packages/mandate
-      '@ambit/stellar':
+      '@ambit-xyz/stellar':
         specifier: workspace:*
         version: link:../packages/stellar
       '@stellar/stellar-sdk':
@@ -151,13 +151,13 @@ importers:
 
   tests/e2e:
     dependencies:
-      '@ambit/core':
+      '@ambit-xyz/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@ambit/mandate':
+      '@ambit-xyz/mandate':
         specifier: workspace:*
         version: link:../../packages/mandate
-      '@ambit/stellar':
+      '@ambit-xyz/stellar':
         specifier: workspace:*
         version: link:../../packages/stellar
       '@stellar/stellar-sdk':

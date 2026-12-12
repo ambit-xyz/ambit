@@ -2,14 +2,14 @@
 // mandate installed through the adapter. The contracts come from the global setup.
 //
 // The agent only signs. A separate submitter account pays the fees, as a facilitator would.
-import { type CheckReason, explainRefusal, preCheck, type RefusalReason } from "@ambit/core";
-import { fromBaseUnits, mandateHash } from "@ambit/mandate";
+import { type CheckReason, explainRefusal, preCheck, type RefusalReason } from "@ambit-xyz/core";
+import { fromBaseUnits, mandateHash } from "@ambit-xyz/mandate";
 import {
   type CompiledMandate,
   keypairSigner,
   type StellarNetworkConfig,
   stellar,
-} from "@ambit/stellar";
+} from "@ambit-xyz/stellar";
 import {
   type AccountSigner,
   addr,
@@ -20,7 +20,7 @@ import {
   invoke,
   type Signing,
   signAccountEntry,
-} from "@ambit/stellar/low-level";
+} from "@ambit-xyz/stellar/low-level";
 import {
   Asset,
   BASE_FEE,

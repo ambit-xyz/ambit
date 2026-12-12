@@ -1,4 +1,4 @@
-# @ambit/stellar
+# @ambit-xyz/stellar
 
 Everything in Ambit that knows Stellar, and the only package under `packages/` that imports
 `@stellar/stellar-sdk`: the mandate compiler, the network config for `stellar:*` networks, and the
@@ -6,22 +6,22 @@ helpers that read and write Soroban contracts.
 
 ## Entry points
 
-| Import                     | What                                                                                              | For                              |
-| -------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `@ambit/stellar`           | `stellarChain`, `stellar` (the adapter), `compile`, `stellarConfig`, `keypairSigner`, their types | every package and app            |
-| `@ambit/stellar/low-level` | RPC, account, policy and signing helpers whose signatures use SDK types                           | `scripts/` and this package only |
+| Import                         | What                                                                                              | For                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `@ambit-xyz/stellar`           | `stellarChain`, `stellar` (the adapter), `compile`, `stellarConfig`, `keypairSigner`, their types | every package and app            |
+| `@ambit-xyz/stellar/low-level` | RPC, account, policy and signing helpers whose signatures use SDK types                           | `scripts/` and this package only |
 
 The main entry keeps SDK types out of its signatures, so callers work with plain data.
 
 ## Network config
 
 `stellarConfig(entry)` checks one `stellar:*` entry of `config/networks.json`, as `networkEntry`
-from `@ambit/core` returns it: URLs, WASM hashes, contract addresses and the asset list. An
+from `@ambit-xyz/core` returns it: URLs, WASM hashes, contract addresses and the asset list. An
 unknown field is an error.
 
 ```ts
-import { networkEntry } from "@ambit/core";
-import { stellarConfig } from "@ambit/stellar";
+import { networkEntry } from "@ambit-xyz/core";
+import { stellarConfig } from "@ambit-xyz/stellar";
 
 const config = stellarConfig(networkEntry(JSON.parse(text), "stellar:testnet"));
 config.assets; // [{ symbol: "USDC", contract: "CBIELTK…", decimals: 7 }]
@@ -29,11 +29,11 @@ config.assets; // [{ symbol: "USDC", contract: "CBIELTK…", decimals: 7 }]
 
 ## Adapter
 
-`stellar({ network, config, rpcUrl? })` returns the `ChainAdapter` from `@ambit/core` for one
+`stellar({ network, config, rpcUrl? })` returns the `ChainAdapter` from `@ambit-xyz/core` for one
 `stellar:` network. It reads on its own; it writes only with an owner signer the caller passes.
 
 ```ts
-import { stellar, stellarConfig } from "@ambit/stellar";
+import { stellar, stellarConfig } from "@ambit-xyz/stellar";
 
 const adapter = stellar({ network: "stellar:testnet", config });
 await adapter.findMandate("C…", hash); // the rule that holds this mandate hash, or null
@@ -61,7 +61,7 @@ await adapter.revokeMandate("C…", ruleRef, owner); // { txHashes }
   `assetFrozen`; a payee whose account does not exist also gets `13`). A host `crypto` error is
   `badSignature`: only the verifier's signature check raises one. The first error it knows names
   the reason and is returned with it; otherwise the reason is `unknown` and every error is
-  returned, so `explainRefusal` from `@ambit/core` can still say what the chain raised. A code from
+  returned, so `explainRefusal` from `@ambit-xyz/core` can still say what the chain raised. A code from
   any other contract, an old `ambit-policy` included, is not read: two contracts can use the same
   numbers.
 - The errors come from `chainErrors` in `low-level`, which keeps contract codes and host errors
@@ -84,7 +84,7 @@ await adapter.revokeMandate("C…", ruleRef, owner); // { txHashes }
   ledgers), mapped by `toPeriod` in `window.ts`, and `maxPayments` 815, the most the spending
   limit keeps (`3224`, `periodHistoryFull`, beyond). The adapter does not compute the window: the
   history can hold entries that have left it, and the policy's cached total keeps their amounts
-  until the next payment. `periodWindow` in `@ambit/core` computes it at the position a payment
+  until the next payment. `periodWindow` in `@ambit-xyz/core` computes it at the position a payment
   will run at, as the chain does: a payment at ledger L sees the entries with `ledger > L - period`.
 - Writes are signed by the owner on the Default rule, and the owner's account is the source that
   pays the fees. `invoke` in `low-level` simulates the call to learn which authorizations it
@@ -132,7 +132,7 @@ two owner calls that install it on the smart account:
 `ambit-policy` runs first.
 
 ```ts
-import { compile } from "@ambit/stellar";
+import { compile } from "@ambit-xyz/stellar";
 
 // `config` from stellarConfig, above.
 const result = compile(JSON.parse(text), {

@@ -1,6 +1,6 @@
 // Reads config/networks.json once the caller has parsed it. Core reads no files, so it also runs in
 // the browser.
-import { type AssetInfo, toBaseUnits } from "@ambit/mandate";
+import { type AssetInfo, toBaseUnits } from "@ambit-xyz/mandate";
 import type { ChainId } from "./chain.js";
 
 /** The config file, as error messages name it. */

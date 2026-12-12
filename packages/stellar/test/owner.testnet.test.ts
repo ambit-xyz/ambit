@@ -1,5 +1,5 @@
-import { type ChainAdapter, MandateInstallError, preCheck } from "@ambit/core";
-import { mandateHash } from "@ambit/mandate";
+import { type ChainAdapter, MandateInstallError, preCheck } from "@ambit-xyz/core";
+import { mandateHash } from "@ambit-xyz/mandate";
 import {
   Asset,
   Keypair,

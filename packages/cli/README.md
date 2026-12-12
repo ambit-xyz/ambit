@@ -1,18 +1,24 @@
-# @ambit/cli
+# @ambit-xyz/cli
 
 The `ambit` command. An owner makes the agent's key, writes a mandate JSON, then installs, shows,
 lists, revokes and exports mandates from a terminal.
 
 ```sh
-pnpm build
-pnpm ambit agent keygen --network stellar:testnet --out keys/research-agent
-pnpm ambit mandate create mandate.json --owner alice
-pnpm ambit mandate show mandates/research-agent-dec.json
-pnpm ambit mandate list mandates/research-agent-dec.json
-pnpm ambit mandate revoke mandates/research-agent-dec.json --owner alice
-pnpm ambit mandate prune mandates/research-agent-dec.json --owner alice
-pnpm ambit mandate export mandates/research-agent-dec.json --ap2
+npm install -g @ambit-xyz/cli@next
+ambit agent keygen --network stellar:testnet --out keys/research-agent
+ambit mandate create mandate.json --owner alice
+ambit mandate show mandates/research-agent-dec.json
+ambit mandate list mandates/research-agent-dec.json
+ambit check mandates/research-agent-dec.json --to G… --amount 12.5
+ambit mandate revoke mandates/research-agent-dec.json --owner alice
+ambit mandate prune mandates/research-agent-dec.json --owner alice
+ambit mandate export mandates/research-agent-dec.json --ap2
 ```
+
+Node 22.12 or later. Release candidates are published under the `next` tag. `--owner` reads a
+key from `stellar keys`, so it needs the [Stellar CLI](https://developers.stellar.org/docs/tools/cli);
+`--owner-file` does not. From a clone of this repository, run `pnpm build` and then
+`pnpm ambit <command>` instead.
 
 ## Commands
 
@@ -32,8 +38,9 @@ pnpm ambit mandate export mandates/research-agent-dec.json --ap2
 `list` and `prune` take the account from `--account`, or from a mandate file.
 
 Every command but `agent keygen` takes `--network <id>` (a CAIP-2 ID, by default the mandate's own
-`network`), `--config <path>` (by default `config/networks.json` of the Ambit repository the CLI
-runs from, not of the current folder) and `--rpc-url <url>`. `agent keygen` reads no config: it
+`network`), `--config <path>` (by default the `networks.json` the CLI was released with: a copy of
+`config/networks.json` taken when the package is packed, or that file itself when the CLI runs
+from the repository; never a file in the current folder) and `--rpc-url <url>`. `agent keygen` reads no config: it
 needs only `--network` and `--out`.
 
 ## The owner key
@@ -104,10 +111,10 @@ decimals, so:
 
 ## Chains
 
-The CLI talks to a chain only through `ChainAdapter` and `ChainModule` from `@ambit/core`. It keeps
+The CLI talks to a chain only through `ChainAdapter` and `ChainModule` from `@ambit-xyz/core`. It keeps
 one `ChainModule` per chain package (`[stellarChain]`) and picks it by the network's namespace, so
 a new chain adds one entry to that list. It builds the adapter and hands it to the owner flows of
-`@ambit/core` (`prepareCreate`, `prepareRevoke`, `preparePrune`, `findOnChain`, `checkOnChain`,
+`@ambit-xyz/core` (`prepareCreate`, `prepareRevoke`, `preparePrune`, `findOnChain`, `checkOnChain`,
 `accountMandates`), which hold every check. The CLI itself reads files and keys, prints the plan,
 asks, and prints the result. The module also makes agent keys (`generateAgentKey`) and
 names its key store's command (`keyStore`) for `--owner <name>`: the CLI runs that command, so a
@@ -118,6 +125,6 @@ chain package needs no Node API.
 `test/cli.test.ts` runs every command against a fake chain module that uses the real Stellar
 compiler and records the writes and the reads of mandates. `check` answers with the core pre-check for the
 ledger after the last closed one, so a mandate ending on that ledger already reads as ended. The
-install sequence, its cleanup and the removal retries are tested in `@ambit/stellar`, where the
+install sequence, its cleanup and the removal retries are tested in `@ambit-xyz/stellar`, where the
 owner's install and revoke also run on testnet. `tests/e2e` runs the built CLI on testnet: keygen,
 create, check, list, prune and revoke.

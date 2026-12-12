@@ -8,7 +8,7 @@ import {
   required,
   UnsupportedAccount,
   UnsupportedAsset,
-} from "@ambit/core";
+} from "@ambit-xyz/core";
 import { xdr } from "@stellar/stellar-sdk";
 import { type CompiledMandate, type CompileResult, compile, LEDGER_SECONDS } from "./compile.js";
 import { install, type RemoveSteps, removeRule, type Sent } from "./install.js";

@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
-import { type CheckReason, type OnChainMandate, preCheck, type RefusalReason } from "@ambit/core";
+import {
+  type CheckReason,
+  type OnChainMandate,
+  preCheck,
+  type RefusalReason,
+} from "@ambit-xyz/core";
 import { describe, expect, it } from "vitest";
 import { stellar } from "../src/adapter.js";
 import { toPeriod } from "../src/window.js";

@@ -16,7 +16,7 @@ import {
   toBaseUnits,
   type ValidationContext,
   validateMandate,
-} from "@ambit/mandate";
+} from "@ambit-xyz/mandate";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import { StrKey } from "@stellar/stellar-sdk";
 import { stellarProfile } from "./profile.js";

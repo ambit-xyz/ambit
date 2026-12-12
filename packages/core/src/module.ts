@@ -1,4 +1,4 @@
-import type { ChainProfile, Mandate } from "@ambit/mandate";
+import type { ChainProfile, Mandate } from "@ambit-xyz/mandate";
 import type { ChainAdapter } from "./adapter.js";
 import { type ChainId, parseChainId } from "./chain.js";
 import type { OwnerSigner } from "./signer.js";

@@ -1,5 +1,10 @@
-import { type ChainPosition, isExpiredAt, type OnChainMandate, periodWindow } from "@ambit/core";
-import { fromBaseUnits, type Mandate, type Period } from "@ambit/mandate";
+import {
+  type ChainPosition,
+  isExpiredAt,
+  type OnChainMandate,
+  periodWindow,
+} from "@ambit-xyz/core";
+import { fromBaseUnits, type Mandate, type Period } from "@ambit-xyz/mandate";
 
 const PER: Record<Period, string> = {
   "1h": "per hour",

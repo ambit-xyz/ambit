@@ -5,7 +5,7 @@
 //
 // Each install call is sent once. A call that fails is not sent again: if it may still have landed,
 // the chain is read once it no longer can, and a rule left without its spending limit is removed.
-import { MandateInstallError } from "@ambit/core";
+import { MandateInstallError } from "@ambit-xyz/core";
 import { TX_TIMEOUT_SECONDS } from "./low-level/auth.js";
 
 /** The result of sending one transaction. `hash` on a failure: the network took it. */

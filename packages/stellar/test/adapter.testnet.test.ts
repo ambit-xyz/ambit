@@ -1,4 +1,4 @@
-import { type ChainAdapter, UnsupportedAccount, UnsupportedAsset } from "@ambit/core";
+import { type ChainAdapter, UnsupportedAccount, UnsupportedAsset } from "@ambit-xyz/core";
 import { Asset, Keypair, Operation, rpc, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { stellarAdapter } from "../src/adapter.js";

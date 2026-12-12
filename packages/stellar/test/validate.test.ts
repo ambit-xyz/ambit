@@ -4,7 +4,7 @@ import {
   type Mandate,
   type ValidationContext,
   validateMandate,
-} from "@ambit/mandate";
+} from "@ambit-xyz/mandate";
 import { describe, expect, it } from "vitest";
 import { stellarProfile } from "../src/profile.js";
 

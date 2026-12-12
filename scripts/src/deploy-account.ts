@@ -12,7 +12,7 @@ import {
   deployAccount,
   getContextRule,
   getContractWasmHash,
-} from "@ambit/stellar/low-level";
+} from "@ambit-xyz/stellar/low-level";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { fundWithFriendbot } from "./friendbot.js";
 import { loadNetwork, TESTNET } from "./network.js";

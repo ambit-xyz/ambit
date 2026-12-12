@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { chainModuleFor } from "@ambit/core";
+import { chainModuleFor } from "@ambit-xyz/core";
 import { CliError, type Deps } from "./io.js";
 
 export type KeygenOptions = { network: string; out: string };

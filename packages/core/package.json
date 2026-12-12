@@ -1,9 +1,15 @@
 {
-  "name": "@ambit/core",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@ambit-xyz/core",
+  "version": "0.1.0-rc.0",
   "description": "Shared types, ChainAdapter and ChainModule interfaces, network config helpers, payment pre-check.",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ambit-xyz/ambit.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/ambit-xyz/ambit/tree/main/packages/core#readme",
+  "bugs": "https://github.com/ambit-xyz/ambit/issues",
   "type": "module",
   "exports": {
     ".": {
@@ -18,6 +24,12 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@ambit/mandate": "workspace:*"
+    "@ambit-xyz/mandate": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

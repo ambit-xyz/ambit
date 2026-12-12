@@ -1,9 +1,9 @@
-# @ambit/e2e
+# @ambit-xyz/e2e
 
 The rule matrix on Stellar testnet. Every rule a mandate sets is tried with a payment it allows
 and one it refuses. Each refusal is checked three ways:
 
-1. The pre-check (`preCheck` from `@ambit/core`) gives the expected reason, where it can know it.
+1. The pre-check (`preCheck` from `@ambit-xyz/core`) gives the expected reason, where it can know it.
 2. Simulation refuses the call, with the expected contract error and `refusalReason`.
 3. The call is sent anyway, as a transaction that fails on the ledger. Its diagnostic events carry
    the same contract error, so the refusal came from the rule and not from a missing footprint

@@ -1,9 +1,15 @@
 {
-  "name": "@ambit/mandate",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@ambit-xyz/mandate",
+  "version": "0.1.0-rc.0",
   "description": "Mandate schema, validator, error codes and canonical hash. No network code, runs in browser and Node.",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ambit-xyz/ambit.git",
+    "directory": "packages/mandate"
+  },
+  "homepage": "https://github.com/ambit-xyz/ambit/tree/main/packages/mandate#readme",
+  "bugs": "https://github.com/ambit-xyz/ambit/issues",
   "type": "module",
   "exports": {
     ".": {
@@ -20,5 +26,11 @@
   "dependencies": {
     "@noble/hashes": "2.4.0",
     "ajv": "8.17.1"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

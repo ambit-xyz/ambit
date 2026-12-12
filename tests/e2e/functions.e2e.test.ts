@@ -1,4 +1,4 @@
-import { addr, i128, invoke, u32 } from "@ambit/stellar/low-level";
+import { addr, i128, invoke, u32 } from "@ambit-xyz/stellar/low-level";
 import { afterAll, beforeAll, describe, inject, it } from "vitest";
 import { latestLedger, network } from "./chain.js";
 import { createWorld, UNIT, type World } from "./world.js";

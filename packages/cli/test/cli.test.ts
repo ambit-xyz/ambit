@@ -8,9 +8,9 @@ import {
   type OnChainMandate,
   type OwnerSigner,
   UnsupportedAsset,
-} from "@ambit/core";
-import { type Mandate, mandateHash } from "@ambit/mandate";
-import { stellarChain } from "@ambit/stellar";
+} from "@ambit-xyz/core";
+import { type Mandate, mandateHash } from "@ambit-xyz/mandate";
+import { stellarChain } from "@ambit-xyz/stellar";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type Deps, nodeDeps } from "../src/io.js";
 import { run } from "../src/program.js";
@@ -189,6 +189,14 @@ const cli = async (
     reads: chain.reads,
   };
 };
+
+describe("--version", () => {
+  it("prints the package version", async () => {
+    const r = await cli(["--version"], fakeChain(), { version: "1.2.3" });
+    expect(r.code).toBe(0);
+    expect(r.out).toBe("1.2.3");
+  });
+});
 
 describe("mandate create", () => {
   const create = (...extra: string[]) => [

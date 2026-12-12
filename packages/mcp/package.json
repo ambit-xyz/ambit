@@ -1,5 +1,5 @@
 {
-  "name": "@ambit/mcp",
+  "name": "@ambit-xyz/mcp",
   "version": "0.0.0",
   "private": true,
   "description": "MCP server: get_mandate, pay, list_payments.",
@@ -18,8 +18,8 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@ambit/core": "workspace:*",
-    "@ambit/evidence": "workspace:*",
-    "@ambit/sdk": "workspace:*"
+    "@ambit-xyz/core": "workspace:*",
+    "@ambit-xyz/evidence": "workspace:*",
+    "@ambit-xyz/sdk": "workspace:*"
   }
 }

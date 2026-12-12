@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { type Mandate, validateMandate } from "@ambit/mandate";
+import { type Mandate, validateMandate } from "@ambit-xyz/mandate";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { describe, expect, it } from "vitest";
 import {

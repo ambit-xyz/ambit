@@ -1,5 +1,5 @@
 import { readFile, stat } from "node:fs/promises";
-import type { ChainModule, OwnerSigner } from "@ambit/core";
+import type { ChainModule, OwnerSigner } from "@ambit-xyz/core";
 import { CliError, type Deps } from "./io.js";
 
 export type OwnerOptions = { owner?: string; ownerFile?: string };

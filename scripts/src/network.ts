@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { type ChainId, networkEntry, parseChainId, required } from "@ambit/core";
-import { type StellarNetworkConfig, stellarConfig } from "@ambit/stellar";
+import { type ChainId, networkEntry, parseChainId, required } from "@ambit-xyz/core";
+import { type StellarNetworkConfig, stellarConfig } from "@ambit-xyz/stellar";
 
 export { type ChainId, required, type StellarNetworkConfig };
 

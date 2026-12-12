@@ -3,8 +3,8 @@
 // ambit-policy as built from this checkout by `stellar contract build`. Test files get the
 // resulting config through `inject("config")`.
 import { readFileSync } from "node:fs";
-import type { StellarNetworkConfig } from "@ambit/stellar";
-import { deployPolicy, sha256Hex } from "@ambit/stellar/low-level";
+import type { StellarNetworkConfig } from "@ambit-xyz/stellar";
+import { deployPolicy, sha256Hex } from "@ambit-xyz/stellar/low-level";
 import { Keypair, Operation } from "@stellar/stellar-sdk";
 import type { TestProject } from "vitest/node";
 import { endpoints, explorer, fund, network, record, send } from "./chain.js";

@@ -10,7 +10,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { createRpc, deployPolicy, getContractWasmHash } from "@ambit/stellar/low-level";
+import { createRpc, deployPolicy, getContractWasmHash } from "@ambit-xyz/stellar/low-level";
 import { Keypair } from "@stellar/stellar-sdk";
 import { fundWithFriendbot } from "./friendbot.js";
 import { CONFIG_URL, loadNetwork, TESTNET } from "./network.js";

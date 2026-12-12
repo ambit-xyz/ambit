@@ -1,4 +1,4 @@
-import { fromBaseUnits } from "@ambit/mandate";
+import { fromBaseUnits } from "@ambit-xyz/mandate";
 import type { ChainId } from "./chain.js";
 import { periodWindow } from "./period.js";
 import type { OnChainMandate } from "./types.js";

@@ -4,7 +4,7 @@
 // the smart account is checked and signed, then the second simulation runs `__check_auth` for real
 // (verifier and policies included) and returns the footprint the transaction needs.
 
-import type { ChainError, ChainId, OwnerSigner } from "@ambit/core";
+import type { ChainError, ChainId, OwnerSigner } from "@ambit-xyz/core";
 import {
   Address,
   BASE_FEE,

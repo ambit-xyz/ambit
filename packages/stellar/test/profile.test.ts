@@ -1,4 +1,4 @@
-import { profileCovers } from "@ambit/mandate";
+import { profileCovers } from "@ambit-xyz/mandate";
 import { describe, expect, it } from "vitest";
 import { stellarProfile } from "../src/profile.js";
 
