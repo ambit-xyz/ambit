@@ -11,7 +11,7 @@ import { toPeriod } from "../src/window.js";
 import { loadNetwork } from "./testnet.js";
 
 // The pre-check parity table, also run by the Rust test against the real account and policies
-// (contracts/ambit-policy/tests/parity.rs). Here each row's spending-limit data goes through the
+// (contracts/stellar/ambit-policy/tests/parity.rs). Here each row's spending-limit data goes through the
 // adapter's own mapping (`toPeriod`), then the pre-check at the payment's ledger, which is where
 // the chain computes its window. The row's chain code is mapped back to a reason the way the
 // adapter maps a refused payment.

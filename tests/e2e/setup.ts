@@ -1,5 +1,5 @@
 // Deploys the contracts a run needs, fresh: the stock account code, the stock ed25519 verifier
-// and spending limit (from the WASM files kept in contracts/ambit-policy/testdata), and
+// and spending limit (from the WASM files kept in contracts/stellar/ambit-policy/testdata), and
 // ambit-policy as built from this checkout by `stellar contract build`. Test files get the
 // resulting config through `inject("config")`.
 import { readFileSync } from "node:fs";
@@ -29,12 +29,14 @@ export default async function setup(project: TestProject) {
   const deployer = Keypair.random();
   await fund(base, deployer.publicKey());
 
-  const accountWasm = wasm("contracts/ambit-policy/testdata/oz_smart_account.wasm");
+  const accountWasm = wasm("contracts/stellar/ambit-policy/testdata/oz_smart_account.wasm");
   const upload = await send(base, deployer, [Operation.uploadContractWasm({ wasm: accountWasm })]);
   const deploy = (path: string) =>
     deployPolicy({ network, config: base, source: deployer, wasm: wasm(path) });
-  const verifier = await deploy("contracts/ambit-policy/testdata/oz_ed25519_verifier.wasm");
-  const spendingLimit = await deploy("contracts/ambit-policy/testdata/oz_spending_limit.wasm");
+  const verifier = await deploy("contracts/stellar/ambit-policy/testdata/oz_ed25519_verifier.wasm");
+  const spendingLimit = await deploy(
+    "contracts/stellar/ambit-policy/testdata/oz_spending_limit.wasm",
+  );
   const ambitPolicy = await deploy("target/wasm32v1-none/release/ambit_policy.wasm");
 
   const config: StellarNetworkConfig = {

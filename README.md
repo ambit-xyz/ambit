@@ -7,7 +7,8 @@ so a payment outside the mandate never moves funds. Every attempt is written to 
 ## Layout
 
 ```
-contracts/ambit-policy   Rust, Soroban policy: payee allow-list, cap per payment, transfer only
+contracts/stellar/ambit-policy
+                         Rust, Soroban policy: payee allow-list, cap per payment, transfer only
 programs/ambit-account   Rust, Anchor program for Solana: smart account, context rules, payee
                          and period policies. Its own Cargo workspace. Devnet only
 packages/mandate         mandate schema, validator, hash; names no chain (no network code)

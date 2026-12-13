@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["contracts/*"]
+members = ["contracts/stellar/*"]
 # Solana programs are a separate workspace with their own lock file and toolchain.
 exclude = ["programs"]
 
