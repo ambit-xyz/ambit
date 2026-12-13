@@ -1,0 +1,111 @@
+{
+  "rpc": "https://api.devnet.solana.com",
+  "program": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+  "account": "BrEPvxwR7Lwaqx8NQyrqDCD124yv8zWEpFwDWGoZzzRh",
+  "mint": "HVzFKv2isEgVXGj3ow6Su16pYVxGTed5iMKdEv7aTmZo",
+  "transactions": {
+    "createAccount": "49eL1pPsEsBCYyZFRreH8hwMDVG2uAmeqCk5MN6FJUArCn4GZARy9uLRLwTBamsaPYbZ5fdcxXXxmDyx1CEqZKMN",
+    "addRule": "S8K85Wfqk17c85hzU9nip2QXXd7vFuUbrAR89dsEybbx1BqUFM6rAHrCQGenUgA92u9rrJfQhF9AyCQU4i5SK7U",
+    "removeRule": "ZjSL8rgKoNWg4i11NzYCn8kkjn6z1gPu8rUqfUjPiZvQouHDTFGYnGZxC7nmEELpo6RPt3Zrv8ohaRuMxxow3rt"
+  },
+  "paid": {
+    "signature": "5dsiGfoGNLGDcm4yGKYKxKf5u43dM185RS41NuMETcSsH89syyMhcNNqYDh9q2ooKm5nYWmgcHzBStQ7rqLW8WRz",
+    "err": null,
+    "computeUnits": 10993
+  },
+  "allowed": {
+    "label": "allowed",
+    "err": null,
+    "unitsConsumed": 11162,
+    "errorLogs": []
+  },
+  "refusals": [
+    {
+      "label": "unlisted payee",
+      "err": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6004
+          }
+        ]
+      },
+      "unitsConsumed": 9488,
+      "errorLogs": [
+        "Program log: AnchorError thrown in ambit-account/src/states/policy/payees.rs:31. Error Code: PayeeNotAllowed. Error Number: 6004. Error Message: The destination is not owned by a listed payee."
+      ]
+    },
+    {
+      "label": "above the cap per payment",
+      "err": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6006
+          }
+        ]
+      },
+      "unitsConsumed": 9489,
+      "errorLogs": [
+        "Program log: AnchorError thrown in ambit-account/src/states/policy/payees.rs:36. Error Code: AmountAboveCap. Error Number: 6006. Error Message: The amount is above the cap per payment."
+      ]
+    },
+    {
+      "label": "zero",
+      "err": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6005
+          }
+        ]
+      },
+      "unitsConsumed": 9487,
+      "errorLogs": [
+        "Program log: AnchorError thrown in ambit-account/src/states/policy/payees.rs:35. Error Code: AmountNotPositive. Error Number: 6005. Error Message: The amount must be greater than zero."
+      ]
+    },
+    {
+      "label": "over the period cap",
+      "err": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6007
+          }
+        ]
+      },
+      "unitsConsumed": 8995,
+      "errorLogs": [
+        "Program log: AnchorError occurred. Error Code: PeriodCapReached. Error Number: 6007. Error Message: The payment would exceed the cap for the period."
+      ]
+    },
+    {
+      "label": "after revoke",
+      "err": {
+        "InstructionError": [
+          0,
+          {
+            "Custom": 6000
+          }
+        ]
+      },
+      "unitsConsumed": 8848,
+      "errorLogs": [
+        "Program log: AnchorError thrown in ambit-account/src/states/context_rule.rs:56. Error Code: RuleNotFound. Error Number: 6000. Error Message: The rule does not exist on this account."
+      ]
+    }
+  ],
+  "landedRefusal": {
+    "signature": "23hFpidb5n5sUZibwkHas4T4vA8PpUca2h4jMwqYb8D3Gx3SSd3jnCvpbF2daNDzZqAV4HczE4qo8ZsySvJeDHhi",
+    "err": {
+      "InstructionError": [
+        0,
+        {
+          "Custom": 6004
+        }
+      ]
+    },
+    "computeUnits": 9488
+  }
+}
