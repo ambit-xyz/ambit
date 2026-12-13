@@ -25,7 +25,7 @@ const USDC = 1_000_000;
 const DAY = 86_400;
 
 const idl = JSON.parse(
-  readFileSync(new URL("../../../programs/target/idl/ambit_account.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../../../contracts/solana/target/idl/ambit_account.json", import.meta.url), "utf8"),
 );
 const owner = Keypair.fromSecretKey(
   Uint8Array.from(JSON.parse(readFileSync(`${homedir()}/.config/solana/id.json`, "utf8"))),

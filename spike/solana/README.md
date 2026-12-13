@@ -8,8 +8,8 @@ agent key, the mint and the payees are created fresh on every run. No secret is 
 `results/` holds public devnet addresses and signatures only.
 
 ```sh
-cd programs && anchor build         # the script reads the IDL from programs/target/idl
-cd ../spike/solana && pnpm install --ignore-workspace
+cd contracts/solana && anchor build   # the script reads the IDL from its target/idl
+cd ../../spike/solana && pnpm install --ignore-workspace
 npx tsx src/01-devnet-flow.ts       # create, pay, simulate each refusal, revoke
 ```
 
