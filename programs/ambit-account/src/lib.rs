@@ -36,4 +36,8 @@ pub mod ambit_account {
     pub fn remove_context_rule(ctx: Context<RemoveContextRule>) -> Result<()> {
         ctx.accounts.remove_context_rule()
     }
+
+    pub fn transfer(ctx: Context<Transfer>, amount: u64) -> Result<()> {
+        ctx.accounts.transfer(amount)
+    }
 }
