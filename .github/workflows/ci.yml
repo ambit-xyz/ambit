@@ -27,6 +27,29 @@ jobs:
       - uses: stellar/stellar-cli@v27.1.0
       - run: stellar contract build
 
+  solana:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: contracts/solana
+    env:
+      SOLANA_VERSION: 4.1.2
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contracts/solana
+      - name: Install the Solana tools
+        run: |
+          sh -c "$(curl -sSfL https://release.anza.xyz/v${SOLANA_VERSION}/install)"
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets -- -D warnings
+      # The integration tests load the built program from target/deploy.
+      - run: cargo build-sbf
+      - run: cargo test
+
   typescript:
     runs-on: ubuntu-latest
     steps:

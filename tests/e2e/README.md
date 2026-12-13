@@ -21,7 +21,7 @@ pnpm test:e2e
 testnet:
 
 - the stock OpenZeppelin account code, verifier and spending limit, from the WASM files in
-  `contracts/ambit-policy/testdata`;
+  `contracts/stellar/ambit-policy/testdata`;
 - ambit-policy, from `target/wasm32v1-none/release/ambit_policy.wasm`.
 
 Only the passphrase, RPC and friendbot URLs come from `config/networks.json`. Each test file then

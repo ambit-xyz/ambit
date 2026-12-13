@@ -32,5 +32,13 @@
     "ambitPolicyWasmHash": null,
     "verifiers": { "ed25519": null, "webauthn": null },
     "policies": { "spendingLimit": null, "ambitPolicy": null }
+  },
+  "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1": {
+    "cluster": "devnet",
+    "rpcUrl": "https://api.devnet.solana.com",
+    "assets": {
+      "USDC": { "contract": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", "decimals": 6 }
+    },
+    "programs": { "ambitAccount": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq" }
   }
 }

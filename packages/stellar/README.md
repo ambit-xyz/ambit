@@ -199,7 +199,7 @@ In `test/`. Not part of `pnpm test`, which stays offline. Every run uses fresh k
 
 `test/parity.test.ts` runs every row of `tests/fixtures/checks.json` through the adapter's
 `toPeriod` and the core pre-check at the payment's ledger, and maps each row's chain code back to a reason with
-`refusalReason`. `contracts/ambit-policy/tests/parity.rs` runs the same rows against the stock
+`refusalReason`. `contracts/stellar/ambit-policy/tests/parity.rs` runs the same rows against the stock
 account, `ambit-policy` and the stock spending limit. A row is a mandate, the payments made before,
 and one payment; it gives the pre-check's answer and `remaining`, and the code the chain ends with.
 

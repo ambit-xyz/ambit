@@ -20,7 +20,7 @@ use common::*;
 use serde_json::Value;
 use soroban_sdk::{testutils::Address as _, Address};
 
-const TABLE: &str = include_str!("../../../tests/fixtures/checks.json");
+const TABLE: &str = include_str!("../../../../tests/fixtures/checks.json");
 
 /// The row's object `key` over the table's defaults for it.
 fn with_defaults(table: &Value, row: &Value, key: &str) -> Value {

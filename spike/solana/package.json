@@ -1,0 +1,17 @@
+{
+  "name": "ambit-spike-solana",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway devnet experiments for ambit-account. Not part of the workspace.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@anchor-lang/core": "1.2.2",
+    "@solana/spl-token": "0.4.15",
+    "@solana/web3.js": "1.99.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3"
+  }
+}

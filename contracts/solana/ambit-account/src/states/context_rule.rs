@@ -1,0 +1,117 @@
+use anchor_lang::prelude::*;
+
+use super::{Payment, Policy, PolicyConfig};
+use crate::common::*;
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuleContext {
+    /// Owner scope: manage rules and transfer any mint the vault holds.
+    Default,
+    /// Transfer of one mint, under the rule's policies. Nothing else.
+    Token { mint: Pubkey },
+}
+
+impl RuleContext {
+    pub const SPACE: usize = 1 + 32;
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RuleSigner {
+    Ed25519(Pubkey),
+}
+
+impl RuleSigner {
+    pub const SPACE: usize = 1 + 32;
+}
+
+#[account]
+#[derive(Debug)]
+pub struct ContextRule {
+    pub smart_account: Pubkey,
+    pub id: u32,
+    pub bump: u8,
+    pub context: RuleContext,
+    pub name: [u8; 32],
+    pub valid_until: Option<i64>,
+    pub signers: Vec<RuleSigner>,
+    pub policies: Vec<Policy>,
+}
+
+impl ContextRule {
+    pub const SEED: &'static [u8] = b"rule";
+    pub const OWNER_RULE_ID: u32 = 0;
+
+    const FIXED_SPACE: usize =
+        DISCRIMINATOR_SIZE + 32 + 4 + 1 + RuleContext::SPACE + 32 + (1 + 8) + 4 + 4;
+
+    pub fn space(signer_count: usize, policies: &[PolicyConfig]) -> usize {
+        Self::FIXED_SPACE
+            + signer_count * RuleSigner::SPACE
+            + policies.iter().map(PolicyConfig::space).sum::<usize>()
+    }
+
+    /// Reads a rule passed as a plain account, so a missing, closed or foreign rule is reported
+    /// as `RuleNotFound` rather than as a framework error.
+    pub fn load(info: &AccountInfo, smart_account: &Pubkey) -> Result<Self> {
+        require_keys_eq!(*info.owner, crate::ID, AmbitError::RuleNotFound);
+        let rule = Self::try_deserialize(&mut &info.try_borrow_data()?[..])
+            .map_err(|_| AmbitError::RuleNotFound)?;
+        require_keys_eq!(rule.smart_account, *smart_account, AmbitError::RuleNotFound);
+        Ok(rule)
+    }
+
+    pub fn store(&self, info: &AccountInfo) -> Result<()> {
+        let mut data = info.try_borrow_mut_data()?;
+        let mut writer: &mut [u8] = &mut data;
+        self.try_serialize(&mut writer)
+    }
+
+    pub fn is_default(&self) -> bool {
+        self.context == RuleContext::Default
+    }
+
+    pub fn require_active(&self, now: i64) -> Result<()> {
+        let expired = self.valid_until.is_some_and(|end| now > end);
+        require!(!expired, AmbitError::RuleExpired);
+        Ok(())
+    }
+
+    pub fn require_signer(&self, key: &Pubkey) -> Result<()> {
+        require!(
+            self.signers.contains(&RuleSigner::Ed25519(*key)),
+            AmbitError::NoSigner
+        );
+        Ok(())
+    }
+
+    /// The authorization for rule management: `key` signed and is on an active Default rule.
+    pub fn require_owner(&self, key: &Pubkey, now: i64) -> Result<()> {
+        self.require_active(now)?;
+        self.require_signer(key)?;
+        require!(self.is_default(), AmbitError::WrongContext);
+        Ok(())
+    }
+
+    pub fn require_context(&self, mint: &Pubkey) -> Result<()> {
+        match self.context {
+            RuleContext::Default => Ok(()),
+            RuleContext::Token { mint: allowed } => {
+                require_keys_eq!(*mint, allowed, AmbitError::WrongContext);
+                Ok(())
+            }
+        }
+    }
+
+    pub fn enforce_policies(&mut self, payment: &Payment) -> Result<()> {
+        self.policies
+            .iter_mut()
+            .try_for_each(|policy| policy.enforce(payment))
+    }
+
+    pub fn mandate_hash(&self) -> Option<[u8; 32]> {
+        self.policies.iter().find_map(|policy| match policy {
+            Policy::Payees(payees) => Some(payees.mandate_hash),
+            Policy::SpendingLimit(_) => None,
+        })
+    }
+}
