@@ -32,4 +32,8 @@ pub mod ambit_account {
     pub fn add_context_rule(ctx: Context<AddContextRule>, args: AddContextRuleArgs) -> Result<()> {
         ctx.accounts.add_context_rule(args, &ctx.bumps)
     }
+
+    pub fn remove_context_rule(ctx: Context<RemoveContextRule>) -> Result<()> {
+        ctx.accounts.remove_context_rule()
+    }
 }
