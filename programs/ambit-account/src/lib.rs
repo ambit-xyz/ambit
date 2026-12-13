@@ -28,4 +28,8 @@ pub mod ambit_account {
         ctx.accounts
             .create_account(account_id, owner_signer, &ctx.bumps)
     }
+
+    pub fn add_context_rule(ctx: Context<AddContextRule>, args: AddContextRuleArgs) -> Result<()> {
+        ctx.accounts.add_context_rule(args, &ctx.bumps)
+    }
 }
