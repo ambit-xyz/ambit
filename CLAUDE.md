@@ -13,7 +13,8 @@ references to private documents. Team-only context goes in `CLAUDE.local.md`, wh
    `core` → `mandate`. Chain packages (`stellar`) depend on `core` and `mandate`. Among
    `packages/`, only chain packages import a chain SDK. `mandate` and `core` have no network code
    and run in the browser and in Node.
-5. No account contract here. Accounts are the stock OpenZeppelin v0.8.0 build.
+5. No Stellar account contract here. Accounts are the stock OpenZeppelin v0.8.0 build. On Solana
+   the account is `programs/ambit-account`, a separate Cargo workspace.
 6. Addresses live only in `config/networks.json`.
 7. Do not bump `stellar-accounts` or `soroban-sdk` without an agreed decision. Versions are pinned
    in `Cargo.toml` and `Cargo.lock`.
@@ -24,14 +25,15 @@ references to private documents. Team-only context goes in `CLAUDE.local.md`, wh
 
 ## Commands
 
-| Task          | Command                                                                       |
-| ------------- | ----------------------------------------------------------------------------- |
-| Install       | `pnpm install`                                                                |
-| Build TS      | `pnpm build`                                                                  |
-| Test TS       | `pnpm test`                                                                   |
-| Lint / format | `pnpm lint` / `pnpm format`                                                   |
-| Dashboard     | `pnpm dashboard:dev`, `pnpm dashboard:build`                                  |
-| E2E (testnet) | `stellar contract build && pnpm build && pnpm test:e2e`                       |
-| Rust test     | `cargo test`                                                                  |
-| Rust lint     | `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`     |
-| WASM          | `stellar contract build` (plain `cargo build` for wasm fails, soroban-sdk 28) |
+| Task           | Command                                                                       |
+| -------------- | ----------------------------------------------------------------------------- |
+| Install        | `pnpm install`                                                                |
+| Build TS       | `pnpm build`                                                                  |
+| Test TS        | `pnpm test`                                                                   |
+| Lint / format  | `pnpm lint` / `pnpm format`                                                   |
+| Dashboard      | `pnpm dashboard:dev`, `pnpm dashboard:build`                                  |
+| E2E (testnet)  | `stellar contract build && pnpm build && pnpm test:e2e`                       |
+| Rust test      | `cargo test`                                                                  |
+| Rust lint      | `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`     |
+| WASM           | `stellar contract build` (plain `cargo build` for wasm fails, soroban-sdk 28) |
+| Solana program | `cd programs && anchor build && cargo test` (tests load the built program)    |

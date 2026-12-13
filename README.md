@@ -8,6 +8,8 @@ so a payment outside the mandate never moves funds. Every attempt is written to 
 
 ```
 contracts/ambit-policy   Rust, Soroban policy: payee allow-list, cap per payment, transfer only
+programs/ambit-account   Rust, Anchor program for Solana: smart account, context rules, payee
+                         and period policies. Its own Cargo workspace. Devnet only
 packages/mandate         mandate schema, validator, hash; names no chain (no network code)
 packages/core            shared types, ChainAdapter and ChainModule, network config helpers,
                          pre-check (no network code)
@@ -30,6 +32,7 @@ Licensed under Apache-2.0: see `LICENSE`.
 
 - Node 22.12 or later, pnpm 10
 - Rust (version pinned in `rust-toolchain.toml`, installed by rustup), target `wasm32v1-none`
+- For `programs/`: Solana CLI 4.1.2 and Anchor CLI 1.2.2
 - `stellar-cli` 25.2.0 or later. soroban-sdk 28 builds WASM only through `stellar contract build`,
   plain `cargo build --target wasm32v1-none` fails
 
@@ -47,4 +50,8 @@ pnpm deploy:account --network stellar:testnet --owner G...
 
 cargo test            # contracts
 stellar contract build
+
+cd programs           # Solana program
+anchor build          # program and IDL. `cargo build-sbf` builds the program alone
+cargo test            # needs the built program in programs/target/deploy
 ```
