@@ -6,6 +6,8 @@
 
 use anchor_lang::prelude::*;
 
+pub mod common;
+
 declare_id!("AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq");
 
 #[program]
