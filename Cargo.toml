@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = ["contracts/*"]
+# Solana programs are a separate workspace with their own lock file and toolchain.
+exclude = ["programs"]
 
 [workspace.package]
 edition = "2021"
