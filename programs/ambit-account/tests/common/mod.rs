@@ -119,6 +119,17 @@ impl World {
         }
     }
 
+    /// A second owner rule for `signer`.
+    pub fn default_rule(&self, signer: &Pubkey) -> AddContextRuleArgs {
+        AddContextRuleArgs {
+            context: RuleContext::Default,
+            name: [0; 32],
+            valid_until: None,
+            signers: vec![RuleSigner::Ed25519(*signer)],
+            policies: Vec::new(),
+        }
+    }
+
     pub fn add_mandate(&mut self) -> Pubkey {
         self.add_rule(self.mandate()).unwrap()
     }
