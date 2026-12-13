@@ -7,9 +7,24 @@
 use anchor_lang::prelude::*;
 
 pub mod common;
+pub mod instructions;
 pub mod states;
+
+use instructions::*;
+use states::*;
 
 declare_id!("AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq");
 
 #[program]
-pub mod ambit_account {}
+pub mod ambit_account {
+    use super::*;
+
+    pub fn create_account(
+        ctx: Context<CreateAccount>,
+        account_id: [u8; 32],
+        owner_signer: RuleSigner,
+    ) -> Result<()> {
+        ctx.accounts
+            .create_account(account_id, owner_signer, &ctx.bumps)
+    }
+}

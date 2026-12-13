@@ -6,6 +6,7 @@ use crate::common::*;
 #[derive(InitSpace)]
 pub struct SmartAccount {
     pub version: u8,
+    pub account_id: [u8; 32],
     pub bump: u8,
     pub vault_bump: u8,
     pub next_rule_id: u32,

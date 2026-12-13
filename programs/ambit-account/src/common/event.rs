@@ -1,10 +1,12 @@
 use anchor_lang::prelude::*;
 
+use crate::states::RuleSigner;
+
 #[event]
 pub struct AccountCreated {
     pub account: Pubkey,
     pub vault: Pubkey,
-    pub owner: Pubkey,
+    pub owner: RuleSigner,
 }
 
 #[event]

@@ -39,6 +39,7 @@ pub struct ContextRule {
 
 impl ContextRule {
     pub const SEED: &'static [u8] = b"rule";
+    pub const OWNER_RULE_ID: u32 = 0;
 
     const FIXED_SPACE: usize =
         DISCRIMINATOR_SIZE + 32 + 4 + 1 + RuleContext::SPACE + 32 + (1 + 8) + 4 + 4;
