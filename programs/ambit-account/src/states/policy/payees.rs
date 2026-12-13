@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 
 use super::Payment;
-use crate::common::*;
+use crate::{common::*, utils::all_distinct};
 
 /// Payee allow-list and cap per payment. Carries the hash of the mandate the rule was built from.
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug)]
@@ -17,10 +17,8 @@ impl PayeesPolicy {
     }
 
     pub fn validate(&self) -> Result<()> {
-        let count = self.payees.len();
-        let distinct = (1..count).all(|i| !self.payees[..i].contains(&self.payees[i]));
         require!(
-            (1..=MAX_PAYEES).contains(&count) && distinct,
+            (1..=MAX_PAYEES).contains(&self.payees.len()) && all_distinct(&self.payees),
             AmbitError::InvalidPayees
         );
         require!(self.max_per_payment > 0, AmbitError::InvalidLimits);
