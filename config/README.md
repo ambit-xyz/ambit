@@ -1,7 +1,9 @@
 # Network config
 
 `networks.json` is the single place for per-network addresses. Every package reads it, nothing
-hardcodes an address. Networks are keyed by CAIP-2 chain ID: `stellar:testnet`, `stellar:pubnet`.
+hardcodes an address. Networks are keyed by CAIP-2 chain ID: `stellar:testnet`, `stellar:pubnet`,
+`solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1` (devnet). A Solana reference is the first 32 characters
+of the cluster's genesis hash.
 
 - `null` means not filled yet. Code must refuse to run on a network with a `null` it needs.
 - `assets`: the assets a network supports, keyed by symbol. A mandate can only use an asset listed
@@ -59,3 +61,23 @@ The verifiers are an earlier build than 0.8.0. Their source did not change in 0.
 verifier address is part of every External signer identity, so the existing deployments are kept.
 
 Testnet is reset from time to time. After a reset these addresses are gone and must be redeployed.
+
+## Solana devnet (checked 2026-12-14)
+
+| Field                   | Value                                          | Source                                                                                                                                              |
+| ----------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chain ID reference      | `EtWTRABZaYq6iMfeYKouRu166VU2xqa1`             | `getGenesisHash`, truncated as the [Solana CAIP-2 namespace](https://namespaces.chainagnostic.org/solana/caip2) defines                             |
+| `assets.USDC.contract`  | `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` | [Circle USDC contract addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses). SPL Token mint, 6 decimals read from the chain |
+| `programs.ambitAccount` | `AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq` | `solana program deploy`, see below                                                                                                                  |
+
+`ambit-account` was deployed on 2026-12-14 with Anchor 1.2.2 and the Solana 4.1.2 tools:
+
+| Field                  | Value                                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------------------ |
+| Deploy tx              | `4hVHTNovTnrbTRV5e1cpqphTzaD6PhcxrfWeiLsoHka8vULo8VX2tb73z3h1KHnNdaXrdretNSidnEHkNCEsQqYm` |
+| Program binary SHA-256 | `27e42990d07eece5d5ebc9cee3298697b80ccb96c3783697354c23c4ee2c20a0`                         |
+| Upgrade authority      | `G1RoPc9jjrDExQA7LTs81VpzcgEVC3ni96EENNvg9RGi`                                             |
+
+The program is upgradeable on devnet: the upgrade authority can replace its code, and with it the
+rules of every account. It is for testing only. There is no mainnet entry: the program is not
+deployed there.
