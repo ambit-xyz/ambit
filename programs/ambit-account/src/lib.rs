@@ -7,6 +7,7 @@
 use anchor_lang::prelude::*;
 
 pub mod common;
+pub mod states;
 
 declare_id!("AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq");
 
