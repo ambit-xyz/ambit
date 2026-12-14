@@ -27,6 +27,7 @@ anchor-lang = { workspace = true }
 anchor-spl = { workspace = true }
 solana-instructions-sysvar = "3"
 solana-sdk-ids = "3"
+solana-sha256-hasher = "3"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

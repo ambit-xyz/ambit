@@ -37,4 +37,8 @@ pub enum AmbitError {
     RuleLimitReached,
     #[msg("No secp256r1 verification of the passkey assertion precedes the instruction")]
     PasskeyNotVerified,
+    #[msg("The passkey assertion is malformed or was made without user verification")]
+    InvalidPasskeyAssertion,
+    #[msg("The passkey signed something other than this action at the current nonce")]
+    PasskeyChallengeMismatch,
 }
