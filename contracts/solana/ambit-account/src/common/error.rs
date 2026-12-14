@@ -35,4 +35,6 @@ pub enum AmbitError {
     InvalidValidUntil,
     #[msg("The account cannot hold more rules")]
     RuleLimitReached,
+    #[msg("No secp256r1 verification of the passkey assertion precedes the instruction")]
+    PasskeyNotVerified,
 }
