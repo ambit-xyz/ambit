@@ -38,7 +38,7 @@ impl Transfer<'_> {
 
         let mut rule = ContextRule::load(&self.rule, &smart_account)?;
         rule.require_active(now)?;
-        rule.require_signer(self.authority.key)?;
+        rule.require_signer(&RuleSigner::Ed25519(self.authority.key()))?;
         rule.require_context(&self.mint.key())?;
         rule.enforce_policies(&Payment {
             mint: self.mint.key(),

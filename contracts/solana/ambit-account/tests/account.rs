@@ -1,6 +1,6 @@
 mod common;
 
-use ambit_account::states::*;
+use ambit_account::{common::AmbitError, states::*};
 use common::*;
 use solana_signer::Signer as _;
 
@@ -34,6 +34,30 @@ fn an_account_id_cannot_be_created_twice() {
     assert_eq!(
         world.rule(&world.owner_rule).signers,
         vec![RuleSigner::Ed25519(world.owner.pubkey())]
+    );
+}
+
+#[test]
+fn the_owner_signer_can_be_a_passkey() {
+    let mut world = World::new();
+    let payer = world.funded_keypair();
+    let passkey = RuleSigner::Secp256r1([0x02; 33]);
+
+    let account = world.create_account_for(&payer, [2; 32], passkey).unwrap();
+
+    let owner_rule = world.rule(&rule_address(&account, ContextRule::OWNER_RULE_ID));
+    assert_eq!(owner_rule.signers, vec![passkey]);
+}
+
+#[test]
+fn a_passkey_owner_must_be_a_compressed_public_key() {
+    let mut world = World::new();
+    let payer = world.funded_keypair();
+    let uncompressed = RuleSigner::Secp256r1([0x04; 33]);
+
+    assert_refused(
+        world.create_account_for(&payer, [2; 32], uncompressed),
+        AmbitError::InvalidSigners,
     );
 }
 

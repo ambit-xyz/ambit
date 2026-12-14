@@ -102,6 +102,24 @@ fn a_rule_takes_1_to_4_distinct_signers() {
 }
 
 #[test]
+fn a_rule_mixes_key_and_passkey_signers() {
+    let mut world = World::new();
+    let signers = vec![
+        RuleSigner::Ed25519(world.agent.pubkey()),
+        RuleSigner::Secp256r1([0x03; 33]),
+    ];
+
+    let mut args = world.mandate();
+    args.signers = signers.clone();
+    let rule = world.add_rule(args).unwrap();
+    assert_eq!(world.rule(&rule).signers, signers);
+
+    let mut args = world.mandate();
+    args.signers = vec![RuleSigner::Secp256r1([0x04; 33])];
+    assert_refused(world.add_rule(args), AmbitError::InvalidSigners);
+}
+
+#[test]
 fn a_token_rule_needs_an_end_in_the_future() {
     let mut world = World::new();
 

@@ -82,9 +82,18 @@ impl World {
         owner: &Keypair,
         account_id: [u8; 32],
     ) -> Result<Pubkey, AmbitFailure> {
+        self.create_account_for(owner, account_id, RuleSigner::Ed25519(owner.pubkey()))
+    }
+
+    pub fn create_account_for(
+        &mut self,
+        payer: &Keypair,
+        account_id: [u8; 32],
+        owner_signer: RuleSigner,
+    ) -> Result<Pubkey, AmbitFailure> {
         let account = account_address(&account_id);
         let accounts = accounts::CreateAccount {
-            payer: owner.pubkey(),
+            payer: payer.pubkey(),
             smart_account: account,
             vault: vault_address(&account),
             owner_rule: rule_address(&account, ContextRule::OWNER_RULE_ID),
@@ -92,9 +101,9 @@ impl World {
         };
         let data = instruction::CreateAccount {
             account_id,
-            owner_signer: RuleSigner::Ed25519(owner.pubkey()),
+            owner_signer,
         };
-        self.send(instruction(accounts, data), &[owner])?;
+        self.send(instruction(accounts, data), &[payer])?;
         Ok(account)
     }
 

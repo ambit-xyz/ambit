@@ -18,10 +18,25 @@ impl RuleContext {
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RuleSigner {
     Ed25519(Pubkey),
+    /// A passkey, as a compressed secp256r1 public key.
+    Secp256r1([u8; 33]),
 }
 
 impl RuleSigner {
-    pub const SPACE: usize = 1 + 32;
+    pub fn space(&self) -> usize {
+        1 + match self {
+            RuleSigner::Ed25519(_) => 32,
+            RuleSigner::Secp256r1(_) => SECP256R1_PUBKEY_SIZE,
+        }
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        if let RuleSigner::Secp256r1(key) = self {
+            let compressed_point = matches!(key[0], 0x02 | 0x03);
+            require!(compressed_point, AmbitError::InvalidSigners);
+        }
+        Ok(())
+    }
 }
 
 #[account]
@@ -44,9 +59,9 @@ impl ContextRule {
     const FIXED_SPACE: usize =
         DISCRIMINATOR_SIZE + 32 + 4 + 1 + RuleContext::SPACE + 32 + (1 + 8) + 4 + 4;
 
-    pub fn space(signer_count: usize, policies: &[PolicyConfig]) -> usize {
+    pub fn space(signers: &[RuleSigner], policies: &[PolicyConfig]) -> usize {
         Self::FIXED_SPACE
-            + signer_count * RuleSigner::SPACE
+            + signers.iter().map(RuleSigner::space).sum::<usize>()
             + policies.iter().map(PolicyConfig::space).sum::<usize>()
     }
 
@@ -76,18 +91,15 @@ impl ContextRule {
         Ok(())
     }
 
-    pub fn require_signer(&self, key: &Pubkey) -> Result<()> {
-        require!(
-            self.signers.contains(&RuleSigner::Ed25519(*key)),
-            AmbitError::NoSigner
-        );
+    pub fn require_signer(&self, signer: &RuleSigner) -> Result<()> {
+        require!(self.signers.contains(signer), AmbitError::NoSigner);
         Ok(())
     }
 
     /// The authorization for rule management: `key` signed and is on an active Default rule.
     pub fn require_owner(&self, key: &Pubkey, now: i64) -> Result<()> {
         self.require_active(now)?;
-        self.require_signer(key)?;
+        self.require_signer(&RuleSigner::Ed25519(*key))?;
         require!(self.is_default(), AmbitError::WrongContext);
         Ok(())
     }

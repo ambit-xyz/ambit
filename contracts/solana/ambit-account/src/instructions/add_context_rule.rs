@@ -17,6 +17,7 @@ impl AddContextRuleArgs {
             (1..=MAX_SIGNERS).contains(&self.signers.len()) && all_distinct(&self.signers),
             AmbitError::InvalidSigners
         );
+        self.signers.iter().try_for_each(RuleSigner::validate)?;
 
         let kinds: Vec<u8> = self.policies.iter().map(PolicyConfig::rank).collect();
         match self.context {
@@ -77,7 +78,7 @@ pub struct AddContextRule<'info> {
     #[account(
         init,
         payer = payer,
-        space = ContextRule::space(args.signers.len(), &args.policies),
+        space = ContextRule::space(&args.signers, &args.policies),
         seeds = [
             ContextRule::SEED,
             smart_account.key().as_ref(),
