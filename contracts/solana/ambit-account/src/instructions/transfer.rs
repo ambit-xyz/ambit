@@ -1,11 +1,12 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, TransferChecked};
+use solana_sha256_hasher::hashv;
 
-use crate::{common::*, states::*};
+use crate::{common::*, states::*, utils::webauthn::WebAuthnAssertion};
 
 #[derive(Accounts)]
 pub struct Transfer<'info> {
-    pub authority: Signer<'info>,
+    pub authority: Option<Signer<'info>>,
 
     pub smart_account: Account<'info, SmartAccount>,
 
@@ -29,16 +30,25 @@ pub struct Transfer<'info> {
     pub destination: Account<'info, TokenAccount>,
 
     pub token_program: Program<'info, Token>,
+
+    /// CHECK: the instructions sysvar, by address. Needed for a passkey approval only.
+    #[account(address = INSTRUCTIONS_SYSVAR_ID)]
+    pub instructions: Option<UncheckedAccount<'info>>,
 }
 
 impl Transfer<'_> {
-    pub fn transfer(&mut self, amount: u64) -> Result<()> {
+    pub fn transfer(&mut self, amount: u64, assertion: Option<WebAuthnAssertion>) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
         let smart_account = self.smart_account.key();
 
         let mut rule = ContextRule::load(&self.rule, &smart_account)?;
         rule.require_active(now)?;
-        rule.require_signer(&RuleSigner::Ed25519(self.authority.key()))?;
+        let authorization = Authorization::new(
+            self.authority.as_ref(),
+            self.instructions.as_ref(),
+            assertion.as_ref(),
+        )?;
+        rule.authorize(self.rule.key, &authorization, &self.action(amount))?;
         rule.require_context(&self.mint.key())?;
         rule.enforce_policies(&Payment {
             mint: self.mint.key(),
@@ -77,5 +87,16 @@ impl Transfer<'_> {
             amount,
         });
         Ok(())
+    }
+
+    /// A passkey approves this amount of this mint to this token account.
+    fn action(&self, amount: u64) -> [u8; 32] {
+        hashv(&[
+            b"transfer",
+            self.mint.key().as_ref(),
+            self.destination.key().as_ref(),
+            &amount.to_le_bytes(),
+        ])
+        .to_bytes()
     }
 }

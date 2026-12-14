@@ -33,8 +33,9 @@ solana-sha256-hasher = "3"
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
 
 [dev-dependencies]
-litesvm = "0.18.4"
+litesvm = { version = "0.18.4", features = ["precompiles"] }
 litesvm-token = "0.18.4"
+p256 = { version = "0.13", features = ["ecdsa"] }
 solana-clock = "3"
 solana-instruction = "3"
 solana-keypair = "3"

@@ -64,6 +64,7 @@ impl CreateAccount<'_> {
             context: RuleContext::Default,
             name: [0; 32],
             valid_until: None,
+            nonce: 0,
             signers: vec![owner_signer],
             policies: Vec::new(),
         });

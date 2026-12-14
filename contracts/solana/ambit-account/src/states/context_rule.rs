@@ -1,7 +1,8 @@
 use anchor_lang::prelude::*;
+use solana_sha256_hasher::hashv;
 
-use super::{Payment, Policy, PolicyConfig};
-use crate::common::*;
+use super::{Authorization, Payment, Policy, PolicyConfig};
+use crate::{common::*, utils::secp256r1::VerifiedMessage};
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RuleContext {
@@ -48,6 +49,8 @@ pub struct ContextRule {
     pub context: RuleContext,
     pub name: [u8; 32],
     pub valid_until: Option<i64>,
+    /// Passkey approvals the rule has accepted. Each challenge commits to the current value.
+    pub nonce: u64,
     pub signers: Vec<RuleSigner>,
     pub policies: Vec<Policy>,
 }
@@ -57,7 +60,7 @@ impl ContextRule {
     pub const OWNER_RULE_ID: u32 = 0;
 
     const FIXED_SPACE: usize =
-        DISCRIMINATOR_SIZE + 32 + 4 + 1 + RuleContext::SPACE + 32 + (1 + 8) + 4 + 4;
+        DISCRIMINATOR_SIZE + 32 + 4 + 1 + RuleContext::SPACE + 32 + (1 + 8) + 8 + 4 + 4;
 
     pub fn space(signers: &[RuleSigner], policies: &[PolicyConfig]) -> usize {
         Self::FIXED_SPACE
@@ -96,12 +99,52 @@ impl ContextRule {
         Ok(())
     }
 
-    /// The authorization for rule management: `key` signed and is on an active Default rule.
-    pub fn require_owner(&self, key: &Pubkey, now: i64) -> Result<()> {
+    /// Requires that a signer of the rule approved `action`. A passkey approval is used up:
+    /// the nonce moves on, so the same assertion never passes twice.
+    pub fn authorize(
+        &mut self,
+        address: &Pubkey,
+        authorization: &Authorization,
+        action: &[u8; 32],
+    ) -> Result<()> {
+        match authorization {
+            Authorization::Signature(key) => self.require_signer(&RuleSigner::Ed25519(*key)),
+            Authorization::Passkey {
+                instructions,
+                assertion,
+            } => {
+                let verified = VerifiedMessage::preceding(instructions)?;
+                self.require_signer(&RuleSigner::Secp256r1(verified.public_key))?;
+                assertion.verify(&verified.message, &self.passkey_challenge(address, action))?;
+                self.nonce += 1;
+                Ok(())
+            }
+        }
+    }
+
+    /// The authorization for rule management: an approval by a signer of an active Default rule.
+    pub fn authorize_owner(
+        &mut self,
+        address: &Pubkey,
+        authorization: &Authorization,
+        action: &[u8; 32],
+        now: i64,
+    ) -> Result<()> {
         self.require_active(now)?;
-        self.require_signer(&RuleSigner::Ed25519(*key))?;
+        self.authorize(address, authorization, action)?;
         require!(self.is_default(), AmbitError::WrongContext);
         Ok(())
+    }
+
+    /// What a passkey must sign to approve `action` under the rule at `address`.
+    pub fn passkey_challenge(&self, address: &Pubkey, action: &[u8; 32]) -> [u8; 32] {
+        hashv(&[
+            PASSKEY_CHALLENGE_DOMAIN,
+            address.as_ref(),
+            &self.nonce.to_le_bytes(),
+            action,
+        ])
+        .to_bytes()
     }
 
     pub fn require_context(&self, mint: &Pubkey) -> Result<()> {

@@ -1,6 +1,11 @@
 use anchor_lang::prelude::*;
+use solana_sha256_hasher::hashv;
 
-use crate::{common::*, states::*, utils::all_distinct};
+use crate::{
+    common::*,
+    states::*,
+    utils::{all_distinct, webauthn::WebAuthnAssertion},
+};
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug)]
 pub struct AddContextRuleArgs {
@@ -67,12 +72,12 @@ pub struct AddContextRule<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
 
-    pub authority: Signer<'info>,
+    pub authority: Option<Signer<'info>>,
 
     #[account(mut)]
     pub smart_account: Account<'info, SmartAccount>,
 
-    #[account(has_one = smart_account @ AmbitError::RuleNotFound)]
+    #[account(mut, has_one = smart_account @ AmbitError::RuleNotFound)]
     pub owner_rule: Account<'info, ContextRule>,
 
     #[account(
@@ -89,16 +94,29 @@ pub struct AddContextRule<'info> {
     pub rule: Account<'info, ContextRule>,
 
     pub system_program: Program<'info, System>,
+
+    /// CHECK: the instructions sysvar, by address. Needed for a passkey approval only.
+    #[account(address = INSTRUCTIONS_SYSVAR_ID)]
+    pub instructions: Option<UncheckedAccount<'info>>,
 }
 
 impl AddContextRule<'_> {
     pub fn add_context_rule(
         &mut self,
         args: AddContextRuleArgs,
+        assertion: Option<WebAuthnAssertion>,
         bumps: &AddContextRuleBumps,
     ) -> Result<()> {
         let now = Clock::get()?.unix_timestamp;
-        self.owner_rule.require_owner(self.authority.key, now)?;
+        let authorization = Authorization::new(
+            self.authority.as_ref(),
+            self.instructions.as_ref(),
+            assertion.as_ref(),
+        )?;
+        let action = self.action(&args)?;
+        let owner_rule = self.owner_rule.key();
+        self.owner_rule
+            .authorize_owner(&owner_rule, &authorization, &action, now)?;
         args.validate(now)?;
 
         let id = self.smart_account.take_rule_id()?;
@@ -116,6 +134,7 @@ impl AddContextRule<'_> {
             context: args.context,
             name: args.name,
             valid_until: args.valid_until,
+            nonce: 0,
             signers: args.signers,
             policies: policies.into_iter().map(Policy::from).collect(),
         });
@@ -126,5 +145,11 @@ impl AddContextRule<'_> {
             mandate_hash: self.rule.mandate_hash(),
         });
         Ok(())
+    }
+
+    /// A passkey approves this exact rule at this address.
+    fn action(&self, args: &AddContextRuleArgs) -> Result<[u8; 32]> {
+        let args = borsh::to_vec(args)?;
+        Ok(hashv(&[b"add_context_rule", self.rule.key().as_ref(), &args]).to_bytes())
     }
 }

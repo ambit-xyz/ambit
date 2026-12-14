@@ -2,7 +2,7 @@ mod common;
 
 use ambit_account::{common::*, states::*};
 use anchor_lang::prelude::Pubkey;
-use common::*;
+use common::{passkey::*, *};
 
 /// Default compute budget of one instruction. A payment must fit without a budget request.
 const DEFAULT_COMPUTE_UNITS: u64 = 200_000;
@@ -43,4 +43,22 @@ fn the_worst_case_payment_fits_the_default_compute_budget() {
     println!("rule account: {rule_size} bytes, {rent} lamports rent");
 
     assert!(last < DEFAULT_COMPUTE_UNITS);
+}
+
+#[test]
+fn a_passkey_approval_fits_the_default_compute_budget() {
+    let mut world = World::new();
+    let passkey = Passkey::new(1);
+    let owner_rule = world.add_passkey_owner(&passkey);
+    let amount = 40 * USDC;
+    let action = transfer_action(&world.mint, &world.payee_tokens, amount);
+    let approval = world.approval(&passkey, &owner_rule, action);
+
+    let units = world
+        .transfer_approved(owner_rule, world.payee_tokens, amount, approval)
+        .unwrap()
+        .compute_units_consumed;
+
+    println!("passkey withdrawal: {units} CU");
+    assert!(units < DEFAULT_COMPUTE_UNITS);
 }
