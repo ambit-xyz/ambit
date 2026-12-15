@@ -1,7 +1,8 @@
 use anchor_lang::prelude::*;
+use solana_sha256_hasher::hashv;
 
-use super::{Payment, Policy, PolicyConfig};
-use crate::common::*;
+use super::{Authorization, Payment, Policy, PolicyConfig};
+use crate::{common::*, utils::secp256r1::VerifiedMessage};
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RuleContext {
@@ -18,10 +19,25 @@ impl RuleContext {
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RuleSigner {
     Ed25519(Pubkey),
+    /// A passkey, as a compressed secp256r1 public key.
+    Secp256r1([u8; 33]),
 }
 
 impl RuleSigner {
-    pub const SPACE: usize = 1 + 32;
+    pub fn space(&self) -> usize {
+        1 + match self {
+            RuleSigner::Ed25519(_) => 32,
+            RuleSigner::Secp256r1(_) => SECP256R1_PUBKEY_SIZE,
+        }
+    }
+
+    pub fn validate(&self) -> Result<()> {
+        if let RuleSigner::Secp256r1(key) = self {
+            let compressed_point = matches!(key[0], 0x02 | 0x03);
+            require!(compressed_point, AmbitError::InvalidSigners);
+        }
+        Ok(())
+    }
 }
 
 #[account]
@@ -33,6 +49,8 @@ pub struct ContextRule {
     pub context: RuleContext,
     pub name: [u8; 32],
     pub valid_until: Option<i64>,
+    /// Passkey approvals the rule has accepted. Each challenge commits to the current value.
+    pub nonce: u64,
     pub signers: Vec<RuleSigner>,
     pub policies: Vec<Policy>,
 }
@@ -42,11 +60,11 @@ impl ContextRule {
     pub const OWNER_RULE_ID: u32 = 0;
 
     const FIXED_SPACE: usize =
-        DISCRIMINATOR_SIZE + 32 + 4 + 1 + RuleContext::SPACE + 32 + (1 + 8) + 4 + 4;
+        DISCRIMINATOR_SIZE + 32 + 4 + 1 + RuleContext::SPACE + 32 + (1 + 8) + 8 + 4 + 4;
 
-    pub fn space(signer_count: usize, policies: &[PolicyConfig]) -> usize {
+    pub fn space(signers: &[RuleSigner], policies: &[PolicyConfig]) -> usize {
         Self::FIXED_SPACE
-            + signer_count * RuleSigner::SPACE
+            + signers.iter().map(RuleSigner::space).sum::<usize>()
             + policies.iter().map(PolicyConfig::space).sum::<usize>()
     }
 
@@ -76,20 +94,57 @@ impl ContextRule {
         Ok(())
     }
 
-    pub fn require_signer(&self, key: &Pubkey) -> Result<()> {
-        require!(
-            self.signers.contains(&RuleSigner::Ed25519(*key)),
-            AmbitError::NoSigner
-        );
+    pub fn require_signer(&self, signer: &RuleSigner) -> Result<()> {
+        require!(self.signers.contains(signer), AmbitError::NoSigner);
         Ok(())
     }
 
-    /// The authorization for rule management: `key` signed and is on an active Default rule.
-    pub fn require_owner(&self, key: &Pubkey, now: i64) -> Result<()> {
+    /// Requires that a signer of the rule approved `action`. A passkey approval is used up:
+    /// the nonce moves on, so the same assertion never passes twice.
+    pub fn authorize(
+        &mut self,
+        address: &Pubkey,
+        authorization: &Authorization,
+        action: &[u8; 32],
+    ) -> Result<()> {
+        match authorization {
+            Authorization::Signature(key) => self.require_signer(&RuleSigner::Ed25519(*key)),
+            Authorization::Passkey {
+                instructions,
+                assertion,
+            } => {
+                let verified = VerifiedMessage::preceding(instructions)?;
+                self.require_signer(&RuleSigner::Secp256r1(verified.public_key))?;
+                assertion.verify(&verified.message, &self.passkey_challenge(address, action))?;
+                self.nonce += 1;
+                Ok(())
+            }
+        }
+    }
+
+    /// The authorization for rule management: an approval by a signer of an active Default rule.
+    pub fn authorize_owner(
+        &mut self,
+        address: &Pubkey,
+        authorization: &Authorization,
+        action: &[u8; 32],
+        now: i64,
+    ) -> Result<()> {
         self.require_active(now)?;
-        self.require_signer(key)?;
+        self.authorize(address, authorization, action)?;
         require!(self.is_default(), AmbitError::WrongContext);
         Ok(())
+    }
+
+    /// What a passkey must sign to approve `action` under the rule at `address`.
+    pub fn passkey_challenge(&self, address: &Pubkey, action: &[u8; 32]) -> [u8; 32] {
+        hashv(&[
+            PASSKEY_CHALLENGE_DOMAIN,
+            address.as_ref(),
+            &self.nonce.to_le_bytes(),
+            action,
+        ])
+        .to_bytes()
     }
 
     pub fn require_context(&self, mint: &Pubkey) -> Result<()> {

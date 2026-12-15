@@ -3,7 +3,7 @@ use anchor_lang::prelude::*;
 use crate::{common::*, states::*};
 
 #[derive(Accounts)]
-#[instruction(account_id: [u8; 32])]
+#[instruction(account_id: [u8; 32], owner_signer: RuleSigner)]
 pub struct CreateAccount<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
@@ -24,7 +24,7 @@ pub struct CreateAccount<'info> {
     #[account(
         init,
         payer = payer,
-        space = ContextRule::space(1, &[]),
+        space = ContextRule::space(&[owner_signer], &[]),
         seeds = [
             ContextRule::SEED,
             smart_account.key().as_ref(),
@@ -44,6 +44,8 @@ impl CreateAccount<'_> {
         owner_signer: RuleSigner,
         bumps: &CreateAccountBumps,
     ) -> Result<()> {
+        owner_signer.validate()?;
+
         self.smart_account.set_inner(SmartAccount {
             version: ACCOUNT_VERSION,
             account_id,
@@ -62,6 +64,7 @@ impl CreateAccount<'_> {
             context: RuleContext::Default,
             name: [0; 32],
             valid_until: None,
+            nonce: 0,
             signers: vec![owner_signer],
             policies: Vec::new(),
         });

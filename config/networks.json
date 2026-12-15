@@ -39,6 +39,9 @@
     "assets": {
       "USDC": { "contract": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", "decimals": 6 }
     },
-    "programs": { "ambitAccount": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq" }
+    "programs": {
+      "ambitAccount": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+      "ambitAccountBinaryHash": "27e42990d07eece5d5ebc9cee3298697b80ccb96c3783697354c23c4ee2c20a0"
+    }
   }
 }

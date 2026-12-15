@@ -70,32 +70,36 @@ const strangerTokens = await tokenAccount(stranger);
 await mintTo(connection, owner, mint, source, owner, 100 * USDC);
 
 const addRule = await program.methods
-  .addContextRule({
-    context: { token: { mint } },
-    name: [...Buffer.from("spike-mandate".padEnd(32, "_"))],
-    validUntil: new BN(Math.floor(Date.now() / 1000) + 30 * DAY),
-    signers: [{ ed25519: [agent.publicKey] }],
-    policies: [
-      {
-        payees: [
-          { mandateHash: Array(32).fill(0xa1), maxPerPayment: new BN(5 * USDC), payees: [payee] },
-        ],
-      },
-      { spendingLimit: [{ limit: new BN(8 * USDC), periodSeconds: DAY }] },
-    ],
-  })
+  .addContextRule(
+    {
+      context: { token: { mint } },
+      name: [...Buffer.from("spike-mandate".padEnd(32, "_"))],
+      validUntil: new BN(Math.floor(Date.now() / 1000) + 30 * DAY),
+      signers: [{ ed25519: [agent.publicKey] }],
+      policies: [
+        {
+          payees: [
+            { mandateHash: Array(32).fill(0xa1), maxPerPayment: new BN(5 * USDC), payees: [payee] },
+          ],
+        },
+        { spendingLimit: [{ limit: new BN(8 * USDC), periodSeconds: DAY }] },
+      ],
+    },
+    null,
+  )
   .accounts({
     payer: owner.publicKey,
     authority: owner.publicKey,
     smartAccount: account,
     ownerRule,
     rule: mandateRule,
+    instructions: null,
   })
   .rpc();
 
 const transfer = (amount: number, destination: PublicKey) =>
   program.methods
-    .transfer(new BN(amount))
+    .transfer(new BN(amount), null)
     .accounts({
       authority: agent.publicKey,
       smartAccount: account,
@@ -105,6 +109,7 @@ const transfer = (amount: number, destination: PublicKey) =>
       source,
       destination,
       tokenProgram: TOKEN_PROGRAM_ID,
+      instructions: null,
     })
     .transaction();
 
@@ -145,13 +150,14 @@ const allowed = await simulate("allowed", 3 * USDC, payeeTokens);
 const landedRefusal = await send(await transfer(1 * USDC, strangerTokens), true);
 
 const removeRule = await program.methods
-  .removeContextRule()
+  .removeContextRule(null)
   .accounts({
     authority: owner.publicKey,
     smartAccount: account,
     ownerRule,
     rule: mandateRule,
     rentReceiver: owner.publicKey,
+    instructions: null,
   })
   .rpc();
 refusals.push(await simulate("after revoke", 1 * USDC, payeeTokens));

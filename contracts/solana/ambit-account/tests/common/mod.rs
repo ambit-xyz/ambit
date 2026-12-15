@@ -1,7 +1,14 @@
 #![allow(dead_code, clippy::result_large_err)]
 
+pub mod passkey;
+
 use ambit_account::{
-    accounts, common::AmbitError, instruction, instructions::AddContextRuleArgs, states::*, ID,
+    accounts,
+    common::{AmbitError, INSTRUCTIONS_SYSVAR_ID},
+    instruction,
+    instructions::AddContextRuleArgs,
+    states::*,
+    ID,
 };
 use anchor_lang::{
     prelude::Pubkey, solana_program::instruction::Instruction, system_program, AccountDeserialize,
@@ -15,6 +22,8 @@ use solana_keypair::Keypair;
 use solana_signer::Signer as _;
 use solana_transaction::Transaction;
 
+use passkey::Approval;
+
 pub const USDC: u64 = 1_000_000;
 pub const SOL: u64 = 1_000_000_000;
 pub const DAY: u32 = 86_400;
@@ -25,11 +34,16 @@ pub const MAX_PER_PAYMENT: u64 = 10 * USDC;
 pub const MAX_PER_PERIOD: u64 = 25 * USDC;
 pub const MANDATE_HASH: [u8; 32] = [0xA1; 32];
 
+/// The most a serialized transaction may take: the local SVM does not enforce it.
+pub const PACKET_DATA_SIZE: usize = 1232;
+
 /// One funded smart account with its owner, an agent key and a payee, on a local SVM.
 pub struct World {
     pub svm: LiteSVM,
     pub owner: Keypair,
     pub agent: Keypair,
+    /// Pays the fee of transactions approved by a passkey, which cannot sign one.
+    pub relayer: Keypair,
     pub mint: Pubkey,
     pub account: Pubkey,
     pub owner_rule: Pubkey,
@@ -51,12 +65,14 @@ impl World {
 
         let owner = funded_keypair(&mut svm);
         let agent = funded_keypair(&mut svm);
+        let relayer = funded_keypair(&mut svm);
         let mint = create_mint(&mut svm, &owner);
 
         let mut world = Self {
             svm,
             owner,
             agent,
+            relayer,
             mint,
             account: Pubkey::default(),
             owner_rule: Pubkey::default(),
@@ -82,9 +98,18 @@ impl World {
         owner: &Keypair,
         account_id: [u8; 32],
     ) -> Result<Pubkey, AmbitFailure> {
+        self.create_account_for(owner, account_id, RuleSigner::Ed25519(owner.pubkey()))
+    }
+
+    pub fn create_account_for(
+        &mut self,
+        payer: &Keypair,
+        account_id: [u8; 32],
+        owner_signer: RuleSigner,
+    ) -> Result<Pubkey, AmbitFailure> {
         let account = account_address(&account_id);
         let accounts = accounts::CreateAccount {
-            payer: owner.pubkey(),
+            payer: payer.pubkey(),
             smart_account: account,
             vault: vault_address(&account),
             owner_rule: rule_address(&account, ContextRule::OWNER_RULE_ID),
@@ -92,9 +117,9 @@ impl World {
         };
         let data = instruction::CreateAccount {
             account_id,
-            owner_signer: RuleSigner::Ed25519(owner.pubkey()),
+            owner_signer,
         };
-        self.send(instruction(accounts, data), &[owner])?;
+        self.send(instruction(accounts, data), &[payer])?;
         Ok(account)
     }
 
@@ -145,20 +170,51 @@ impl World {
         owner_rule: Pubkey,
         args: AddContextRuleArgs,
     ) -> Result<Pubkey, AmbitFailure> {
-        let rule = rule_address(&self.account, self.smart_account().next_rule_id);
+        let rule = self.next_rule();
         let accounts = accounts::AddContextRule {
             payer: authority.pubkey(),
-            authority: authority.pubkey(),
+            authority: Some(authority.pubkey()),
             smart_account: self.account,
             owner_rule,
             rule,
             system_program: system_program::ID,
+            instructions: None,
         };
-        self.send(
-            instruction(accounts, instruction::AddContextRule { args }),
-            &[authority],
-        )?;
+        let data = instruction::AddContextRule {
+            args,
+            assertion: None,
+        };
+        self.send(instruction(accounts, data), &[authority])?;
         Ok(rule)
+    }
+
+    pub fn add_rule_approved(
+        &mut self,
+        owner_rule: Pubkey,
+        args: AddContextRuleArgs,
+        approval: Approval,
+    ) -> Result<Pubkey, AmbitFailure> {
+        let rule = self.next_rule();
+        let accounts = accounts::AddContextRule {
+            payer: self.relayer.pubkey(),
+            authority: None,
+            smart_account: self.account,
+            owner_rule,
+            rule,
+            system_program: system_program::ID,
+            instructions: Some(INSTRUCTIONS_SYSVAR_ID),
+        };
+        let data = instruction::AddContextRule {
+            args,
+            assertion: Some(approval.assertion),
+        };
+        self.relay(&[approval.verification, instruction(accounts, data)])?;
+        Ok(rule)
+    }
+
+    /// Where the next rule of the account will live.
+    pub fn next_rule(&self) -> Pubkey {
+        rule_address(&self.account, self.smart_account().next_rule_id)
     }
 
     pub fn remove_rule(&mut self, rule: Pubkey) -> TransactionResult {
@@ -173,16 +229,36 @@ impl World {
         rule: Pubkey,
     ) -> TransactionResult {
         let accounts = accounts::RemoveContextRule {
-            authority: authority.pubkey(),
+            authority: Some(authority.pubkey()),
             smart_account: self.account,
             owner_rule,
             rule,
             rent_receiver: authority.pubkey(),
+            instructions: None,
         };
-        self.send(
-            instruction(accounts, instruction::RemoveContextRule {}),
-            &[authority],
-        )
+        let data = instruction::RemoveContextRule { assertion: None };
+        self.send(instruction(accounts, data), &[authority])
+    }
+
+    pub fn remove_rule_approved(
+        &mut self,
+        owner_rule: Pubkey,
+        rule: Pubkey,
+        rent_receiver: Pubkey,
+        approval: Approval,
+    ) -> TransactionResult {
+        let accounts = accounts::RemoveContextRule {
+            authority: None,
+            smart_account: self.account,
+            owner_rule,
+            rule,
+            rent_receiver,
+            instructions: Some(INSTRUCTIONS_SYSVAR_ID),
+        };
+        let data = instruction::RemoveContextRule {
+            assertion: Some(approval.assertion),
+        };
+        self.relay(&[approval.verification, instruction(accounts, data)])
     }
 
     /// The agent pays `amount` of the mandate mint to `destination` under `rule`.
@@ -202,7 +278,7 @@ impl World {
         destination: Pubkey,
     ) -> accounts::Transfer {
         accounts::Transfer {
-            authority: authority.pubkey(),
+            authority: Some(authority.pubkey()),
             smart_account: self.account,
             rule,
             vault: self.vault,
@@ -210,6 +286,7 @@ impl World {
             source: self.vault_tokens,
             destination,
             token_program: token::ID,
+            instructions: None,
         }
     }
 
@@ -219,21 +296,59 @@ impl World {
         accounts: accounts::Transfer,
         amount: u64,
     ) -> TransactionResult {
-        self.send(
-            instruction(accounts, instruction::Transfer { amount }),
-            &[authority],
-        )
+        let data = instruction::Transfer {
+            amount,
+            assertion: None,
+        };
+        self.send(instruction(accounts, data), &[authority])
+    }
+
+    /// A transfer of the mandate mint that no key signs: a passkey approves it.
+    pub fn transfer_approved(
+        &mut self,
+        rule: Pubkey,
+        destination: Pubkey,
+        amount: u64,
+        approval: Approval,
+    ) -> TransactionResult {
+        let relayer = self.relayer.insecure_clone();
+        let accounts = accounts::Transfer {
+            authority: None,
+            instructions: Some(INSTRUCTIONS_SYSVAR_ID),
+            ..self.transfer_accounts(&relayer, rule, destination)
+        };
+        let data = instruction::Transfer {
+            amount,
+            assertion: Some(approval.assertion),
+        };
+        self.relay(&[approval.verification, instruction(accounts, data)])
     }
 
     /// Sends one instruction. The first signer pays the fee.
     pub fn send(&mut self, instruction: Instruction, signers: &[&Keypair]) -> TransactionResult {
+        self.send_all(&[instruction], signers)
+    }
+
+    /// Sends instructions that only the relayer signs.
+    pub fn relay(&mut self, instructions: &[Instruction]) -> TransactionResult {
+        let relayer = self.relayer.insecure_clone();
+        self.send_all(instructions, &[&relayer])
+    }
+
+    pub fn send_all(
+        &mut self,
+        instructions: &[Instruction],
+        signers: &[&Keypair],
+    ) -> TransactionResult {
         self.svm.expire_blockhash();
         let transaction = Transaction::new_signed_with_payer(
-            &[instruction],
+            instructions,
             Some(&signers[0].pubkey()),
             signers,
             self.svm.latest_blockhash(),
         );
+        let size = 1 + 64 * transaction.signatures.len() + transaction.message_data().len();
+        assert!(size <= PACKET_DATA_SIZE, "{size} bytes do not fit a packet");
         self.svm.send_transaction(transaction)
     }
 
@@ -340,7 +455,7 @@ pub fn assert_error_code<T: std::fmt::Debug>(result: Result<T, AmbitFailure>, ex
     }
 }
 
-fn instruction(accounts: impl ToAccountMetas, data: impl InstructionData) -> Instruction {
+pub fn instruction(accounts: impl ToAccountMetas, data: impl InstructionData) -> Instruction {
     Instruction {
         program_id: ID,
         accounts: accounts.to_account_metas(None),
