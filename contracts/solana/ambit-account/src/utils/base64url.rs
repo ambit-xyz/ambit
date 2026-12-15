@@ -1,3 +1,5 @@
+//! Base64url as RFC 4648 section 5 defines it: <https://datatracker.ietf.org/doc/html/rfc4648#section-5>
+
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 /// Unpadded base64url, the encoding WebAuthn uses for a challenge.

@@ -1,3 +1,13 @@
+//! Reads what the secp256r1 precompile verified.
+//!
+//! References:
+//! - SIMD-0075, the precompile's specification (instruction data, offsets, low-S rule):
+//!   <https://github.com/solana-foundation/solana-improvement-documents/blob/main/proposals/0075-precompile-for-secp256r1-sigverify.md>
+//! - The validator's implementation, `verify` and `get_data_slice`:
+//!   <https://github.com/anza-xyz/agave/blob/master/precompiles/src/secp256r1.rs>
+//! - `Secp256r1SignatureOffsets` and the layout constants:
+//!   <https://github.com/anza-xyz/solana-sdk/blob/master/secp256r1-program/src/lib.rs>
+
 use anchor_lang::prelude::*;
 use solana_instructions_sysvar::get_instruction_relative;
 use solana_sdk_ids::secp256r1_program;

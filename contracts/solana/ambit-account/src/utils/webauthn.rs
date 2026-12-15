@@ -1,3 +1,13 @@
+//! Checks a WebAuthn assertion against the challenge the program expects.
+//!
+//! References, Web Authentication Level 2 (W3C Recommendation):
+//! - Client data serialization and its limited verification algorithm, which fix the start of
+//!   the JSON: <https://www.w3.org/TR/webauthn-2/#clientdatajson-serialization>,
+//!   <https://www.w3.org/TR/webauthn-2/#clientdatajson-verification>
+//! - Authenticator data layout and flags: <https://www.w3.org/TR/webauthn-2/#sctn-authenticator-data>
+//! - The signed message, authenticator data followed by the client data hash:
+//!   <https://www.w3.org/TR/webauthn-2/#sctn-op-get-assertion>
+
 use anchor_lang::prelude::*;
 use solana_sha256_hasher::hashv;
 
@@ -11,8 +21,8 @@ const MIN_AUTHENTICATOR_DATA_SIZE: usize = 37;
 const USER_PRESENT: u8 = 0x01;
 const USER_VERIFIED: u8 = 0x04;
 
-/// Browsers must write client data with `type` first and `challenge` second (WebAuthn, "Limited
-/// Verification Algorithm"), so the start of the JSON is known once the challenge is.
+/// Browsers must write client data with `type` first and `challenge` second, so the start of
+/// the JSON is known once the challenge is.
 const CLIENT_DATA_PREFIX: &[u8] = br#"{"type":"webauthn.get","challenge":""#;
 
 /// The part of a passkey's answer that the program can neither derive nor read from the
