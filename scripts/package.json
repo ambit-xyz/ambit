@@ -9,6 +9,7 @@
     "build": "tsc -b",
     "deploy:account": "tsc -b && tsx src/deploy-account.ts",
     "deploy:policy": "tsc -b && tsx src/deploy-policy.ts",
+    "deploy:program": "tsc -b && tsx src/solana/deploy-program.ts",
     "compile:mandate": "tsc -b && tsx src/compile-mandate.ts"
   },
   "dependencies": {

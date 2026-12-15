@@ -70,6 +70,9 @@ Testnet is reset from time to time. After a reset these addresses are gone and m
 | `assets.USDC.contract`  | `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` | [Circle USDC contract addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses). SPL Token mint, 6 decimals read from the chain |
 | `programs.ambitAccount` | `AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq` | `solana program deploy`, see below                                                                                                                  |
 
+`programs.ambitAccount` and `programs.ambitAccountBinaryHash` (SHA-256 of the deployed program
+binary) are written by `pnpm deploy:program --write` (see `scripts/README.md`).
+
 `ambit-account` was deployed on 2026-12-14 with Anchor 1.2.2 and the Solana 4.1.2 tools:
 
 | Field                  | Value                                                                                      |

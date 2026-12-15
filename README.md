@@ -22,7 +22,7 @@ packages/evidence        evidence writer, hash chain verify, export (not built y
 packages/mcp             MCP server (not built yet)
 apps/dashboard           owner dashboard, Next.js static export (not built yet)
 config/networks.json     per-network addresses
-scripts/                 deploy scripts (smart account, ambit-policy), mandate compile tool
+scripts/                 deploy scripts per chain (see scripts/README.md), mandate compile tool
 spike/                   throwaway testnet experiments, not part of the workspace
 tests/e2e                rule matrix and CLI on testnet, against contracts deployed per run
 tests/fixtures           tables shared by the Rust and TypeScript tests
@@ -56,4 +56,5 @@ stellar contract build
 cd contracts/solana   # Solana program
 anchor build          # program and IDL. `cargo build-sbf` builds the program alone
 cargo test            # needs the built program in target/deploy
+pnpm deploy:program --dry-run --upgrade   # from the repo root, see scripts/README.md
 ```

@@ -2,6 +2,21 @@
 
 Deploy and maintenance scripts. Not published. Addresses come from `config/networks.json`.
 
+## Deploying, by chain
+
+Every deploy command takes `--network <CAIP-2 chain ID>` and reads that network's entry in
+`config/networks.json`. `--write` records what was deployed back into that entry. No script reads
+a private key from the environment: keys stay in the chain's own CLI.
+
+| Chain   | What            | Command               | Guide                                                |
+| ------- | --------------- | --------------------- | ---------------------------------------------------- |
+| Stellar | A smart account | `pnpm deploy:account` | [Deploy a smart account](#deploy-a-smart-account)    |
+| Stellar | `ambit-policy`  | `pnpm deploy:policy`  | [Deploy ambit-policy](#deploy-ambit-policy)          |
+| Solana  | `ambit-account` | `pnpm deploy:program` | [Deploy ambit-account](#deploy-ambit-account-solana) |
+
+Scripts for one chain live in `src/<chain>/`, and code every chain uses in `src/shared/`. The
+Stellar scripts predate this layout and are still at the top of `src/`.
+
 ## Deploy a smart account
 
 ```sh
@@ -35,6 +50,50 @@ reads the WASM back from the chain and checks its hash.
 - `--write` records the address in `policies.ambitPolicy` and the hash in `ambitPolicyWasmHash`
   in `config/networks.json`. If an address is already recorded, `--replace` is needed too.
 - `--source` pays the fees. On testnet it can be left out, as for `deploy:account`.
+
+## Deploy ambit-account (Solana)
+
+```sh
+(cd contracts/solana && anchor build)
+pnpm deploy:program --dry-run --upgrade     # every check, nothing sent
+pnpm deploy:program --upgrade --write       # replace the code on devnet and record it
+```
+
+Deploys `contracts/solana/target/deploy/ambit_account.so` with `solana program deploy`, then dumps
+the program from the cluster and compares it with the binary. Needs the Solana CLI on the `PATH`.
+
+| Option              | Default                                       | Meaning                                                              |
+| ------------------- | --------------------------------------------- | -------------------------------------------------------------------- |
+| `--network`         | Devnet                                        | A Solana chain ID listed in `config/networks.json`                   |
+| `--keypair`         | The Solana CLI's configured keypair           | Pays the fees and is the upgrade authority                           |
+| `--program-keypair` | `target/deploy/ambit_account-keypair.json`    | The keypair whose address a first deployment takes                   |
+| `--rpc-url`         | `SOLANA_RPC_URL`, then the network's `rpcUrl` | The RPC to deploy through                                            |
+| `--upgrade`         | Off                                           | Required to replace a program that is already deployed               |
+| `--dry-run`         | Off                                           | Run the checks, print the plan, send nothing                         |
+| `--write`           | Off                                           | Record `programs.ambitAccount` and `programs.ambitAccountBinaryHash` |
+
+The script stops before sending anything when:
+
+- the RPC serves another cluster than the chain ID names (it compares the genesis hash),
+- the network is mainnet: deployment there is disabled until the upgrade authority is decided,
+- the address in `config/networks.json` is not the one `declare_id!` compiles into the program,
+- the program is already deployed and `--upgrade` is missing, or the reverse,
+- the keypair is not the program's upgrade authority,
+- on a first deployment, `--program-keypair` is not the keypair of the declared address.
+
+**A first deployment on a new cluster** needs the program keypair. It is not in the repository:
+`target/` is ignored, and `cargo clean` deletes it. Keep a copy outside `target/` and pass it with
+`--program-keypair`. After the first deployment only the upgrade authority matters.
+
+**An upgrade replaces the code behind every account.** A build that changes an account layout
+makes the accounts already on the cluster unreadable, so say so before upgrading a cluster other
+people use.
+
+**An RPC URL with an API key** goes in `SOLANA_RPC_URL`, in the environment or in a `.env` file at
+the repo root (ignored by git, see `.env.example`). Never put a key or a keyed URL in
+`config/networks.json`.
+
+After `--write`, add the deploy transaction and the date to the table in `config/README.md`.
 
 ## Compile a mandate
 

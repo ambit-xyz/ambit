@@ -18,6 +18,7 @@
     "clean": "pnpm -r exec rm -rf dist tsconfig.tsbuildinfo",
     "deploy:account": "pnpm --filter @ambit-xyz/scripts deploy:account",
     "deploy:policy": "pnpm --filter @ambit-xyz/scripts deploy:policy",
+    "deploy:program": "pnpm --filter @ambit-xyz/scripts deploy:program",
     "test:testnet": "pnpm --filter @ambit-xyz/stellar test:testnet",
     "test:e2e": "pnpm --filter @ambit-xyz/e2e test",
     "compile:mandate": "pnpm --filter @ambit-xyz/scripts compile:mandate",
