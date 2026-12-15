@@ -11,6 +11,8 @@ const REFERENCE_LENGTH = 32;
 
 export interface SolanaNetwork {
   chain: ChainId;
+  /** The cluster's name, which is also its folder among the key files. */
+  cluster: string;
   rpcUrl: string;
   /** `null` until the program is deployed on the cluster. */
   programId: string | null;
@@ -35,8 +37,11 @@ export const loadSolanaNetwork = (chain: ChainId, rpcUrl?: string): SolanaNetwor
   const url = rpcUrl ?? process.env.SOLANA_RPC_URL ?? stringOrNull(entry.rpcUrl, "rpcUrl");
   if (!url) throw new Error(`${chain} has no RPC URL: pass --rpc-url or set SOLANA_RPC_URL`);
 
+  if (typeof entry.cluster !== "string") throw new Error(`networks.json: ${chain}.cluster missing`);
+
   return {
     chain,
+    cluster: entry.cluster,
     rpcUrl: url,
     programId: stringOrNull(programs.ambitAccount, "programs.ambitAccount"),
     binaryHash: stringOrNull(programs.ambitAccountBinaryHash, "programs.ambitAccountBinaryHash"),

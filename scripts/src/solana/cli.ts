@@ -12,10 +12,6 @@ export interface DeployedProgram {
   lastDeploySlot: number;
 }
 
-/** The public key of a keypair file, or of the Solana CLI's default keypair. */
-export const address = (keypair?: string): string =>
-  run("solana", ["address", ...(keypair ? ["--keypair", keypair] : [])]);
-
 export const keypairAddress = (path: string): string => run("solana-keygen", ["pubkey", path]);
 
 /** The program as deployed, or `null` when the cluster has nothing at that address. */
@@ -34,19 +30,20 @@ export interface DeployOptions {
   binary: string;
   /** A keypair file for a first deployment, the program's address for an upgrade. */
   program: string;
-  keypair?: string | undefined;
+  /** Pays the fees and becomes, or already is, the upgrade authority. */
+  deployer: string;
 }
 
 /** Deploys or upgrades with the payer as upgrade authority. Returns the transaction signature. */
-export const deployProgram = ({ rpcUrl, binary, program, keypair }: DeployOptions): string => {
-  const signer = keypair ? ["--keypair", keypair] : [];
+export const deployProgram = ({ rpcUrl, binary, program, deployer }: DeployOptions): string => {
   const output = solana(rpcUrl, [
     "program",
     "deploy",
     binary,
     "--program-id",
     program,
-    ...signer,
+    "--keypair",
+    deployer,
     "--output",
     "json",
   ]);

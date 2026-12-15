@@ -1,34 +1,32 @@
 // Deploys or upgrades `ambit-account` on a Solana cluster with the Solana CLI.
 //
 //   (cd contracts/solana && anchor build)
-//   pnpm deploy:program [--network solana:<reference>] [--keypair <file>] [--upgrade] [--write]
+//   pnpm deploy:program [--network solana:<reference>] [--upgrade] [--dry-run] [--write]
 //
-// A first deployment takes the address of `--program-keypair`. A program that is already there
-// is only replaced with `--upgrade`, and only by its upgrade authority. `--dry-run` runs every
-// check and sends nothing. `--write` records the address and the binary hash in
-// `config/networks.json`.
+// Both keys come from `$AMBIT_SECRET_DIR/solana/<cluster>/`: `deployer.json` pays and is the
+// upgrade authority, `ambit_account-keypair.json` gives the program its address. A program that
+// is already there is only replaced with `--upgrade`. `--dry-run` runs every check and sends
+// nothing. `--write` records the address and the binary hash in `config/networks.json`.
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { writeNetworkFields } from "../shared/networks.js";
-import { address, deployProgram, dumpProgram, keypairAddress, showProgram } from "./cli.js";
+import { deployProgram, dumpProgram, keypairAddress, showProgram } from "./cli.js";
 import { assertCluster, DEVNET, loadSolanaNetwork } from "./cluster.js";
 import {
   declaredProgramId,
   matchesBinary,
   PROGRAM_BINARY,
-  PROGRAM_KEYPAIR,
   readProgramBinary,
   sha256,
 } from "./program-binary.js";
+import { clusterKeys } from "./secrets.js";
 
 const { values } = parseArgs({
   options: {
     network: { type: "string", default: DEVNET },
     "rpc-url": { type: "string" },
-    keypair: { type: "string" },
-    "program-keypair": { type: "string", default: PROGRAM_KEYPAIR },
     upgrade: { type: "boolean", default: false },
     "dry-run": { type: "boolean", default: false },
     write: { type: "boolean", default: false },
@@ -43,6 +41,7 @@ try {
 
 const network = loadSolanaNetwork(values.network ?? DEVNET, values["rpc-url"]);
 await assertCluster(network);
+const keys = clusterKeys(network.cluster);
 
 const binary = readProgramBinary();
 const binaryHash = sha256(binary);
@@ -51,7 +50,11 @@ if (network.programId && network.programId !== programId) {
   throw new Error(`networks.json records ${network.programId}, the source declares ${programId}`);
 }
 
-const authority = address(values.keypair);
+if (keypairAddress(keys.program) !== programId) {
+  throw new Error(`${keys.program} is not the keypair of ${programId}`);
+}
+
+const authority = keypairAddress(keys.deployer);
 const deployed = showProgram(network.rpcUrl, programId);
 if (deployed && !values.upgrade) {
   throw new Error(`${programId} is already deployed. Pass --upgrade to replace its code.`);
@@ -61,11 +64,6 @@ if (!deployed && values.upgrade) {
 }
 if (deployed && deployed.authority !== authority) {
   throw new Error(`the upgrade authority is ${deployed.authority}, the keypair is ${authority}`);
-}
-
-const programKeypair = values["program-keypair"] ?? PROGRAM_KEYPAIR;
-if (!deployed && keypairAddress(programKeypair) !== programId) {
-  throw new Error(`${programKeypair} is not the keypair of ${programId}`);
 }
 
 const plan = {
@@ -84,8 +82,8 @@ if (values["dry-run"]) {
 const signature = deployProgram({
   rpcUrl: network.rpcUrl,
   binary: PROGRAM_BINARY,
-  program: deployed ? programId : programKeypair,
-  keypair: values.keypair,
+  program: deployed ? programId : keys.program,
+  deployer: keys.deployer,
 });
 
 const scratch = mkdtempSync(join(tmpdir(), "ambit-account-"));

@@ -5,11 +5,8 @@ import { fileURLToPath } from "node:url";
 const WORKSPACE = new URL("../../../contracts/solana/", import.meta.url);
 const SOURCE = new URL("ambit-account/src/lib.rs", WORKSPACE);
 
-/** Where `anchor build` writes the program, and the keypair whose address a first deploy takes. */
+/** Where `anchor build` writes the program. */
 export const PROGRAM_BINARY = fileURLToPath(new URL("target/deploy/ambit_account.so", WORKSPACE));
-export const PROGRAM_KEYPAIR = fileURLToPath(
-  new URL("target/deploy/ambit_account-keypair.json", WORKSPACE),
-);
 
 export const sha256 = (bytes: Uint8Array): string =>
   createHash("sha256").update(bytes).digest("hex");
