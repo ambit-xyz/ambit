@@ -79,6 +79,47 @@ The script refuses a key file that other users can read. Keep an encrypted copy 
 somewhere else: without `deployer.json` the program on that cluster can no longer be upgraded,
 and a folder that a cloud drive syncs is a copy of the keys in that cloud.
 
+### Setting up the key folder
+
+Once per cluster, on the machine that deploys. `<cluster>` is the network's `cluster` value in
+`config/networks.json`: `devnet` today, and the value of the mainnet entry once there is one.
+
+```sh
+CLUSTER=devnet    # or the mainnet cluster name
+mkdir -p ~/.ambit-secret/solana/$CLUSTER
+chmod 700 ~/.ambit-secret ~/.ambit-secret/solana ~/.ambit-secret/solana/$CLUSTER
+
+# The deployer. Write down the seed phrase it prints: it is the only backup of this key.
+solana-keygen new --outfile ~/.ambit-secret/solana/$CLUSTER/deployer.json
+
+# The program keypair: the one whose address `declare_id!` names.
+cp <path to>/ambit_account-keypair.json ~/.ambit-secret/solana/$CLUSTER/
+chmod 600 ~/.ambit-secret/solana/$CLUSTER/*.json
+
+echo 'AMBIT_SECRET_DIR=~/.ambit-secret' >> .env      # at the repo root
+```
+
+Then check both keys and run the script without sending anything:
+
+```sh
+solana-keygen pubkey ~/.ambit-secret/solana/$CLUSTER/ambit_account-keypair.json   # the program ID
+solana-keygen pubkey ~/.ambit-secret/solana/$CLUSTER/deployer.json
+pnpm deploy:program --network <chain ID> --dry-run          # add --upgrade if it is deployed
+```
+
+Make sure the deployer holds enough SOL before deploying. A deployment or an upgrade first writes
+the program to a buffer account, which needs the rent of the whole binary
+(`solana rent <size of the .so in bytes>`). An upgrade gets that rent back when it completes. The
+script does not check the balance.
+
+Each cluster has its own folder and its own deployer. For mainnet:
+
+- never reuse a devnet key, and create the keys on the machine that will deploy,
+- the program keypair must be the one whose address the source declares, so the program has the
+  same address on every cluster,
+- deployment is still refused by the script (see below), so the folder can be prepared but not
+  used yet.
+
 ### Options
 
 | Option      | Default                                       | Meaning                                                              |
