@@ -1,0 +1,24 @@
+name: main-source
+
+# PRs into main must come from develop. Required check on the main ruleset.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  from-develop:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Head branch is develop in this repo
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$HEAD_REF" != "develop" ] || [ "$HEAD_REPO" != "${{ github.repository }}" ]; then
+            echo "::error::PRs into main must come from develop (got $HEAD_REPO:$HEAD_REF)."
+            exit 1
+          fi
