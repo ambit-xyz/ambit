@@ -1,0 +1,852 @@
+{
+  "address": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+  "metadata": {
+    "name": "ambit_account",
+    "version": "0.0.0",
+    "spec": "0.1.0",
+    "description": "Ambit smart account: funds in a vault, context rules with signers, and policies that bound what an agent key can transfer."
+  },
+  "instructions": [
+    {
+      "name": "add_context_rule",
+      "discriminator": [189, 222, 242, 139, 224, 65, 173, 23],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "authority",
+          "signer": true,
+          "optional": true
+        },
+        {
+          "name": "smart_account",
+          "writable": true,
+          "relations": ["owner_rule"]
+        },
+        {
+          "name": "owner_rule",
+          "writable": true
+        },
+        {
+          "name": "rule",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [114, 117, 108, 101]
+              },
+              {
+                "kind": "account",
+                "path": "smart_account"
+              },
+              {
+                "kind": "account",
+                "path": "smart_account.next_rule_id",
+                "account": "SmartAccount"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "instructions",
+          "optional": true,
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "AddContextRuleArgs"
+            }
+          }
+        },
+        {
+          "name": "assertion",
+          "type": {
+            "option": {
+              "defined": {
+                "name": "WebAuthnAssertion"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "create_account",
+      "discriminator": [99, 20, 130, 119, 196, 235, 131, 149],
+      "accounts": [
+        {
+          "name": "payer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "smart_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [97, 99, 99, 111, 117, 110, 116]
+              },
+              {
+                "kind": "arg",
+                "path": "account_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [118, 97, 117, 108, 116]
+              },
+              {
+                "kind": "account",
+                "path": "smart_account"
+              }
+            ]
+          }
+        },
+        {
+          "name": "owner_rule",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [114, 117, 108, 101]
+              },
+              {
+                "kind": "account",
+                "path": "smart_account"
+              },
+              {
+                "kind": "const",
+                "value": [0, 0, 0, 0]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "account_id",
+          "type": {
+            "array": ["u8", 32]
+          }
+        },
+        {
+          "name": "owner_signer",
+          "type": {
+            "defined": {
+              "name": "RuleSigner"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "remove_context_rule",
+      "discriminator": [216, 15, 246, 140, 120, 115, 74, 58],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "optional": true
+        },
+        {
+          "name": "smart_account",
+          "writable": true,
+          "relations": ["owner_rule", "rule"]
+        },
+        {
+          "name": "owner_rule",
+          "writable": true
+        },
+        {
+          "name": "rule",
+          "docs": ["`dup`: an owner may remove the very rule that authorizes the removal."],
+          "writable": true
+        },
+        {
+          "name": "rent_receiver",
+          "writable": true
+        },
+        {
+          "name": "instructions",
+          "optional": true,
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "assertion",
+          "type": {
+            "option": {
+              "defined": {
+                "name": "WebAuthnAssertion"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "transfer",
+      "discriminator": [163, 52, 200, 231, 140, 3, 69, 186],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "optional": true
+        },
+        {
+          "name": "smart_account"
+        },
+        {
+          "name": "rule",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [118, 97, 117, 108, 116]
+              },
+              {
+                "kind": "account",
+                "path": "smart_account"
+              }
+            ]
+          }
+        },
+        {
+          "name": "mint"
+        },
+        {
+          "name": "source",
+          "writable": true
+        },
+        {
+          "name": "destination",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "instructions",
+          "optional": true,
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        },
+        {
+          "name": "assertion",
+          "type": {
+            "option": {
+              "defined": {
+                "name": "WebAuthnAssertion"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "ContextRule",
+      "discriminator": [191, 221, 220, 190, 27, 166, 69, 69]
+    },
+    {
+      "name": "SmartAccount",
+      "discriminator": [186, 83, 247, 224, 59, 95, 223, 112]
+    }
+  ],
+  "events": [
+    {
+      "name": "AccountCreated",
+      "discriminator": [70, 39, 6, 173, 118, 198, 190, 91]
+    },
+    {
+      "name": "RuleAdded",
+      "discriminator": [237, 14, 225, 123, 151, 135, 101, 181]
+    },
+    {
+      "name": "RuleRemoved",
+      "discriminator": [34, 51, 38, 103, 163, 140, 151, 123]
+    },
+    {
+      "name": "Transferred",
+      "discriminator": [21, 132, 239, 64, 146, 239, 166, 68]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "RuleNotFound",
+      "msg": "The rule does not exist on this account"
+    },
+    {
+      "code": 6001,
+      "name": "RuleExpired",
+      "msg": "The rule has expired"
+    },
+    {
+      "code": 6002,
+      "name": "NoSigner",
+      "msg": "No signer of the rule signed the transaction"
+    },
+    {
+      "code": 6003,
+      "name": "WrongContext",
+      "msg": "The rule does not cover this action"
+    },
+    {
+      "code": 6004,
+      "name": "PayeeNotAllowed",
+      "msg": "The destination is not owned by a listed payee"
+    },
+    {
+      "code": 6005,
+      "name": "AmountNotPositive",
+      "msg": "The amount must be greater than zero"
+    },
+    {
+      "code": 6006,
+      "name": "AmountAboveCap",
+      "msg": "The amount is above the cap per payment"
+    },
+    {
+      "code": 6007,
+      "name": "PeriodCapReached",
+      "msg": "The payment would exceed the cap for the period"
+    },
+    {
+      "code": 6008,
+      "name": "PeriodHistoryFull",
+      "msg": "The period history is full"
+    },
+    {
+      "code": 6009,
+      "name": "LastDefaultRule",
+      "msg": "The last Default rule cannot be removed"
+    },
+    {
+      "code": 6010,
+      "name": "InvalidSigners",
+      "msg": "A rule needs 1 to 4 distinct signers"
+    },
+    {
+      "code": 6011,
+      "name": "InvalidPolicies",
+      "msg": "A Default rule takes no policy, a Token rule takes 1 or 2 of different kinds"
+    },
+    {
+      "code": 6012,
+      "name": "InvalidPayees",
+      "msg": "A payee list needs 1 to 20 distinct payees"
+    },
+    {
+      "code": 6013,
+      "name": "InvalidLimits",
+      "msg": "Caps and the period must be positive, cap per payment at most cap per period"
+    },
+    {
+      "code": 6014,
+      "name": "InvalidValidUntil",
+      "msg": "A Default rule has no end, a Token rule needs one in the future"
+    },
+    {
+      "code": 6015,
+      "name": "RuleLimitReached",
+      "msg": "The account cannot hold more rules"
+    },
+    {
+      "code": 6016,
+      "name": "PasskeyNotVerified",
+      "msg": "No secp256r1 verification of the passkey assertion precedes the instruction"
+    },
+    {
+      "code": 6017,
+      "name": "InvalidPasskeyAssertion",
+      "msg": "The passkey assertion is malformed or was made without user verification"
+    },
+    {
+      "code": 6018,
+      "name": "PasskeyChallengeMismatch",
+      "msg": "The passkey signed something other than this action at the current nonce"
+    }
+  ],
+  "types": [
+    {
+      "name": "AccountCreated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "owner",
+            "type": {
+              "defined": {
+                "name": "RuleSigner"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "AddContextRuleArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "context",
+            "type": {
+              "defined": {
+                "name": "RuleContext"
+              }
+            }
+          },
+          {
+            "name": "name",
+            "type": {
+              "array": ["u8", 32]
+            }
+          },
+          {
+            "name": "valid_until",
+            "type": {
+              "option": "i64"
+            }
+          },
+          {
+            "name": "signers",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "RuleSigner"
+                }
+              }
+            }
+          },
+          {
+            "name": "policies",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "PolicyConfig"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ContextRule",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "smart_account",
+            "type": "pubkey"
+          },
+          {
+            "name": "id",
+            "type": "u32"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "context",
+            "type": {
+              "defined": {
+                "name": "RuleContext"
+              }
+            }
+          },
+          {
+            "name": "name",
+            "type": {
+              "array": ["u8", 32]
+            }
+          },
+          {
+            "name": "valid_until",
+            "type": {
+              "option": "i64"
+            }
+          },
+          {
+            "name": "nonce",
+            "docs": [
+              "Passkey approvals the rule has accepted. Each challenge commits to the current value."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "signers",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "RuleSigner"
+                }
+              }
+            }
+          },
+          {
+            "name": "policies",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "Policy"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "PayeesPolicy",
+      "docs": [
+        "Payee allow-list and cap per payment. Carries the hash of the mandate the rule was built from."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "mandate_hash",
+            "type": {
+              "array": ["u8", 32]
+            }
+          },
+          {
+            "name": "max_per_payment",
+            "type": "u64"
+          },
+          {
+            "name": "payees",
+            "type": {
+              "vec": "pubkey"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Policy",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Payees",
+            "fields": [
+              {
+                "defined": {
+                  "name": "PayeesPolicy"
+                }
+              }
+            ]
+          },
+          {
+            "name": "SpendingLimit",
+            "fields": [
+              {
+                "defined": {
+                  "name": "SpendingLimitPolicy"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "PolicyConfig",
+      "docs": ["A policy as the owner submits it: the stored policy without its run-time state."],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Payees",
+            "fields": [
+              {
+                "defined": {
+                  "name": "PayeesPolicy"
+                }
+              }
+            ]
+          },
+          {
+            "name": "SpendingLimit",
+            "fields": [
+              {
+                "defined": {
+                  "name": "SpendingLimitConfig"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "RuleAdded",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "rule_id",
+            "type": "u32"
+          },
+          {
+            "name": "mandate_hash",
+            "type": {
+              "option": {
+                "array": ["u8", 32]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "RuleContext",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Default"
+          },
+          {
+            "name": "Token",
+            "fields": [
+              {
+                "name": "mint",
+                "type": "pubkey"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "RuleRemoved",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "rule_id",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RuleSigner",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Ed25519",
+            "fields": ["pubkey"]
+          },
+          {
+            "name": "Secp256r1",
+            "fields": [
+              {
+                "array": ["u8", 33]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "SmartAccount",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "version",
+            "type": "u8"
+          },
+          {
+            "name": "account_id",
+            "type": {
+              "array": ["u8", 32]
+            }
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "vault_bump",
+            "type": "u8"
+          },
+          {
+            "name": "next_rule_id",
+            "type": "u32"
+          },
+          {
+            "name": "default_rule_count",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Spend",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "at",
+            "type": "i64"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SpendingLimitConfig",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "limit",
+            "type": "u64"
+          },
+          {
+            "name": "period_seconds",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SpendingLimitPolicy",
+      "docs": ["Cap on the total spent over a rolling window of `period_seconds`."],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "limit",
+            "type": "u64"
+          },
+          {
+            "name": "period_seconds",
+            "type": "u32"
+          },
+          {
+            "name": "history",
+            "type": {
+              "vec": {
+                "defined": {
+                  "name": "Spend"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "Transferred",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "account",
+            "type": "pubkey"
+          },
+          {
+            "name": "rule_id",
+            "type": "u32"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "to_owner",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "WebAuthnAssertion",
+      "docs": [
+        "The part of a passkey's answer that the program can neither derive nor read from the",
+        "secp256r1 precompile. The precompile instruction carries the rest: the signature, and the",
+        "signed message, which is the authenticator data followed by the hash of the client data."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "client_data_tail",
+            "docs": ["The client data JSON from the quote that closes the challenge to its end."],
+            "type": "bytes"
+          }
+        ]
+      }
+    }
+  ]
+}

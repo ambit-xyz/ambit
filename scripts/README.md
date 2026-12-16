@@ -14,6 +14,9 @@ a private key from the environment: keys stay in the chain's own CLI.
 | Stellar | `ambit-policy`  | `pnpm deploy:policy`  | [Deploy ambit-policy](#deploy-ambit-policy)          |
 | Solana  | `ambit-account` | `pnpm deploy:program` | [Deploy ambit-account](#deploy-ambit-account-solana) |
 
+Not a deployment: `pnpm devnet:mandate` puts a test account and mandate on Solana devnet, see
+[A mandate on devnet](#a-mandate-on-devnet-solana).
+
 Scripts for one chain live in `src/<chain>/`, and code every chain uses in `src/shared/`. The
 Stellar scripts predate this layout and are still at the top of `src/`.
 
@@ -149,6 +152,45 @@ people use.
 
 After `--write`, add the deploy transaction and the date to the table in `config/README.md`.
 
+## A mandate on devnet (Solana)
+
+```sh
+pnpm devnet:mandate account --wallet <keypair file>
+pnpm devnet:mandate fund    --wallet <keypair file> --account <address> --amount 10
+pnpm devnet:mandate create  --wallet <keypair file> --account <address> \
+                            --agent <public key> --payee <address> [--payee <address>]
+pnpm devnet:mandate revoke  --wallet <keypair file> --account <address> --rule <id>
+pnpm devnet:mandate show    --account <address>
+```
+
+One step per run, through `@ambit-xyz/solana`, against the program already on devnet. It is the
+way to get a real mandate to test an agent against, and each step prints what it did as JSON.
+
+- `--wallet` is a Solana CLI keypair file. It becomes the account's owner: it signs every step
+  and pays the fees and the rents. Use a devnet key, never a deploy key. Mainnet is refused.
+- `account` creates a smart account with a new random ID, and the vault's token account for
+  every asset the network lists.
+- `fund` moves `--amount` of `--asset` (default `USDC`) from the wallet into the vault. The
+  wallet must hold it: devnet USDC comes from [Circle's faucet](https://faucet.circle.com).
+- `create` builds a mandate from the options, validates it against the cluster's clock and
+  installs it. `--agent` is the public key the agent will sign with, for example of a key made
+  with `solana-keygen new`. The agent key also pays the fee of each payment, so it needs a little
+  SOL. `--out <file>` saves the mandate JSON. An invalid mandate prints its errors and sends
+  nothing.
+- `revoke` removes the rule and returns its rent to the wallet.
+- `show` reads the account and its mandates, with what each has spent in its current window and
+  the vault's balance. It needs no wallet.
+
+| Option          | Default       | Meaning                                  |
+| --------------- | ------------- | ---------------------------------------- |
+| `--id`          | `devnet-test` | The mandate's `id`, also its agent label |
+| `--per-payment` | `5`           | Cap per payment, in units of the asset   |
+| `--per-period`  | `20`          | Cap per period                           |
+| `--period`      | `1d`          | `1h`, `1d`, `7d` or `30d`                |
+| `--days`        | `30`          | Days until the mandate ends              |
+| `--network`     | Devnet        | As for `deploy:program`                  |
+| `--rpc-url`     | See above     | As for `deploy:program`                  |
+
 ## Compile a mandate
 
 ```sh
@@ -184,6 +226,7 @@ none prints the candidates. With no argument, the script lists every fixture.
 ```sh
 python3 scripts/compile-vectors.py           # rewrite the vectors
 python3 scripts/compile-vectors.py --check   # check the committed vectors are current
+python3 scripts/solana-compile-vectors.py [--check]   # the same for the Solana compiler
 ```
 
 Writes `tests/fixtures/mandates/hash-vectors.json` and `compile-vectors.json`: the expected
@@ -192,3 +235,8 @@ mandate hash (`@ambit-xyz/mandate`) and `compile()` output (`@ambit-xyz/stellar`
 Python's standard library, sharing no code with the package, so the tests compare against values
 the package did not produce. Run it after
 adding or changing a valid fixture, then `pnpm format`.
+
+`solana-compile-vectors.py` does the same for `compile()` of `@ambit-xyz/solana`: it writes
+`tests/fixtures/solana/compile-vectors.json` from the fixtures in
+`tests/fixtures/solana/mandates/valid/`, down to the bytes of the `add_context_rule` instruction
+and the address of the new rule.
