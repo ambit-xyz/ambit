@@ -13,8 +13,6 @@
     "test": "vitest run",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "dashboard:dev": "pnpm --filter @ambit-xyz/dashboard dev",
-    "dashboard:build": "pnpm --filter @ambit-xyz/dashboard build",
     "clean": "pnpm -r exec rm -rf dist tsconfig.tsbuildinfo",
     "deploy:account": "pnpm --filter @ambit-xyz/scripts deploy:account",
     "deploy:policy": "pnpm --filter @ambit-xyz/scripts deploy:policy",

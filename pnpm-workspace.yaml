@@ -1,5 +1,4 @@
 packages:
   - "packages/*"
-  - "apps/*"
   - "scripts"
   - "tests/e2e"

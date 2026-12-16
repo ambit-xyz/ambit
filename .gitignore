@@ -4,11 +4,6 @@ dist/
 *.tsbuildinfo
 coverage/
 
-# Next.js
-.next/
-out/
-next-env.d.ts
-
 # Rust
 target/
 

@@ -17,10 +17,7 @@ packages/core            shared types, ChainAdapter and ChainModule, network con
                          pre-check (no network code)
 packages/stellar         everything that knows Stellar: profile, compiler, adapter, RPC, signing
 packages/cli             `ambit` command: agent keys, mandates, payment check
-packages/sdk             ambit.fetch(), x402 and MPP adapters (not built yet)
-packages/evidence        evidence writer, hash chain verify, export (not built yet)
-packages/mcp             MCP server (not built yet)
-apps/dashboard           owner dashboard, Next.js static export (not built yet)
+packages/solana          client for ambit-account: mandate compiler, reads, owner calls, payments
 config/networks.json     per-network addresses
 scripts/                 deploy scripts per chain (see scripts/README.md), mandate compile tool
 spike/                   throwaway testnet experiments, not part of the workspace
@@ -45,7 +42,6 @@ pnpm install
 pnpm build            # TypeScript packages
 pnpm test             # vitest
 pnpm lint             # biome
-pnpm dashboard:dev
 pnpm test:testnet     # needs network, deploys a fresh account on testnet
 pnpm test:e2e         # needs network and `stellar contract build`, see tests/e2e/README.md
 pnpm deploy:account --network stellar:testnet --owner G...

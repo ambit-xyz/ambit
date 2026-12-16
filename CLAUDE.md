@@ -9,9 +9,9 @@ references to private documents. Team-only context goes in `CLAUDE.local.md`, wh
 2. Ambit is non-custodial. Never add code that holds keys or funds or submits a payment on a
    user's behalf.
 3. On-chain enforcement is the security boundary. SDK pre-checks only explain refusals.
-4. Dependency direction is strictly downward: `mcp`, `cli`, `dashboard` → `sdk` / `evidence` →
-   `core` → `mandate`. `stellar` depends on `core` and `mandate`. `solana` depends on `mandate`
-   only: it is a plain client for `ambit-account` that its callers use directly. Among
+4. Dependency direction is strictly downward: `cli` → `core` → `mandate`. `stellar` depends on
+   `core` and `mandate`. `solana` depends on `mandate` only: it is a plain client for
+   `ambit-account` that its callers use directly. Among
    `packages/`, only chain packages import a chain SDK. `mandate` and `core` have no network code
    and run in the browser and in Node.
 5. No Stellar account contract here. Accounts are the stock OpenZeppelin v0.8.0 build. On Solana
@@ -32,7 +32,6 @@ references to private documents. Team-only context goes in `CLAUDE.local.md`, wh
 | Build TS       | `pnpm build`                                                                       |
 | Test TS        | `pnpm test`                                                                        |
 | Lint / format  | `pnpm lint` / `pnpm format`                                                        |
-| Dashboard      | `pnpm dashboard:dev`, `pnpm dashboard:build`                                       |
 | E2E (testnet)  | `stellar contract build && pnpm build && pnpm test:e2e`                            |
 | Rust test      | `cargo test`                                                                       |
 | Rust lint      | `cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`          |
