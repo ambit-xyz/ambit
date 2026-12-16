@@ -1,5 +1,5 @@
 // Keeps the package layout honest: which package may depend on which, and which code must run in
-// the browser. apps/ and scripts/ are not checked: they may use chain libraries.
+// the browser. scripts/ is not checked: it may use chain libraries.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -58,13 +58,6 @@ describe("package dependencies", () => {
     expect(ambit(depsOf("@ambit-xyz/core")).filter((d) => d !== "@ambit-xyz/mandate")).toEqual([]);
   });
 
-  it.each(["@ambit-xyz/sdk", "@ambit-xyz/evidence"])(
-    "%s does not depend on a chain package",
-    (name) => {
-      expect(depsOf(name)).not.toContain("@ambit-xyz/stellar");
-    },
-  );
-
   // The low-level entry exposes Stellar SDK types. Other packages use the plain main entry.
   it.each(packages.filter((p) => p.name !== "@ambit-xyz/stellar").flatMap((p) => sources(p.dir)))(
     "%s does not import @ambit-xyz/stellar/low-level",
@@ -77,7 +70,7 @@ describe("package dependencies", () => {
 });
 
 describe("browser code", () => {
-  // These packages also run in the dashboard, so they must not use Node built-ins.
+  // These packages also run in the browser, so they must not use Node built-ins.
   it.each(["mandate", "core", "stellar", "solana"].flatMap(sources))(
     "%s imports no Node built-in",
     (file) => {

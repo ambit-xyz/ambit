@@ -69,4 +69,3 @@ jobs:
           pnpm --filter @ambit-xyz/solana generate
           git diff --exit-code -- packages/solana/src/generated
       - run: pnpm test
-      - run: pnpm dashboard:build
