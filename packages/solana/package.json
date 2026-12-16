@@ -1,0 +1,40 @@
+{
+  "name": "@ambit-xyz/solana",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Client for the ambit-account program: mandate compiler, reads, owner calls and agent payments.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "generate": "node generate.mjs",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test:devnet": "tsc -b && tsc -p tsconfig.test.json && vitest run --config vitest.devnet.config.ts"
+  },
+  "dependencies": {
+    "@ambit-xyz/mandate": "workspace:*",
+    "@noble/hashes": "2.4.0",
+    "@solana-program/token": "0.19.0",
+    "@solana/kit": "8.6.0",
+    "@solana/program-client-core": "8.6.0",
+    "@solana/sysvars": "8.6.0"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "devDependencies": {
+    "@codama/nodes-from-anchor": "1.5.7",
+    "@codama/renderers-js": "2.9.1",
+    "@solana-program/system": "0.16.0",
+    "codama": "1.11.1"
+  }
+}

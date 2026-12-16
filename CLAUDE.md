@@ -10,7 +10,8 @@ references to private documents. Team-only context goes in `CLAUDE.local.md`, wh
    user's behalf.
 3. On-chain enforcement is the security boundary. SDK pre-checks only explain refusals.
 4. Dependency direction is strictly downward: `mcp`, `cli`, `dashboard` → `sdk` / `evidence` →
-   `core` → `mandate`. Chain packages (`stellar`) depend on `core` and `mandate`. Among
+   `core` → `mandate`. `stellar` depends on `core` and `mandate`. `solana` depends on `mandate`
+   only: it is a plain client for `ambit-account` that its callers use directly. Among
    `packages/`, only chain packages import a chain SDK. `mandate` and `core` have no network code
    and run in the browser and in Node.
 5. No Stellar account contract here. Accounts are the stock OpenZeppelin v0.8.0 build. On Solana

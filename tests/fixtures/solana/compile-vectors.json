@@ -1,0 +1,375 @@
+{
+  "_comment": "Expected compile() output for each valid Solana fixture, written by scripts/solana-compile-vectors.py. Bytes are hex, amounts in base units are decimal strings. The owner is a test value.",
+  "context": {
+    "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1": {
+      "now": "2026-11-20T00:00:00Z",
+      "programId": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+      "ruleId": 1,
+      "owner": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "assets": [
+        {
+          "symbol": "USDC",
+          "contract": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+          "decimals": 6
+        }
+      ]
+    },
+    "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp": {
+      "now": "2026-11-20T00:00:00Z",
+      "programId": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+      "ruleId": 1,
+      "owner": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
+      "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+      "assets": [
+        {
+          "symbol": "USDC",
+          "contract": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          "decimals": 6,
+          "pilotCap": "100"
+        }
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "fixture": "valid/basic.json",
+      "compiled": {
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "account": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+        "ruleId": 1,
+        "rule": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+        "mandateHash": "e96b288875203ba522ae9f1804afb04a3a1a815bb4b52da8b5464e69251f5b7a",
+        "args": {
+          "context": {
+            "kind": "token",
+            "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
+          },
+          "name": "72657365617263682d6167656e742d6465630000000000000000000000000000",
+          "validUntil": 1798761599,
+          "signers": [
+            {
+              "kind": "ed25519",
+              "publicKey": "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR"
+            }
+          ],
+          "policies": [
+            {
+              "kind": "payees",
+              "mandateHash": "e96b288875203ba522ae9f1804afb04a3a1a815bb4b52da8b5464e69251f5b7a",
+              "maxPerPayment": "20000000",
+              "payees": [
+                "CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8",
+                "GgBaCs3NCBuZN12kCJgAW63ydqohFkHEdfdEXBPzLHq"
+              ]
+            },
+            {
+              "kind": "spendingLimit",
+              "limit": "100000000",
+              "periodSeconds": 86400
+            }
+          ]
+        },
+        "instruction": {
+          "programId": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+          "accounts": [
+            {
+              "address": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
+              "signer": true,
+              "writable": false
+            },
+            {
+              "address": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "2kGT3zhBgXLGWtv5fozHYnaF34cUdRMQtvgFCDUdqx5q",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "11111111111111111111111111111111",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "Sysvar1nstructions1111111111111111111111111",
+              "signer": false,
+              "writable": false
+            }
+          ],
+          "data": "bddef28be041ad17013b442cb3912157f13a933d0134282d032b5ffecd01a2dbf1b7790608df002ea772657365617263682d6167656e742d6465630000000000000000000000000000017fec366b00000000010000000002020202020202020202020202020202020202020202020202020202020202020200000000e96b288875203ba522ae9f1804afb04a3a1a815bb4b52da8b5464e69251f5b7a002d31010000000002000000030303030303030303030303030303030303030303030303030303030303030304040404040404040404040404040404040404040404040404040404040404040100e1f505000000008051010000"
+        }
+      }
+    },
+    {
+      "fixture": "valid/mainnet-at-pilot-cap-twenty-payees.json",
+      "compiled": {
+        "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+        "account": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+        "ruleId": 1,
+        "rule": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+        "mandateHash": "8e3b46f0cb5617f04a482a627548ff205f0e12e71c48d7b23fe326c05572f245",
+        "args": {
+          "context": {
+            "kind": "token",
+            "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+          },
+          "name": "6d61696e6e65742d70696c6f7400000000000000000000000000000000000000",
+          "validUntil": 1798761599,
+          "signers": [
+            {
+              "kind": "ed25519",
+              "publicKey": "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR"
+            }
+          ],
+          "policies": [
+            {
+              "kind": "payees",
+              "mandateHash": "8e3b46f0cb5617f04a482a627548ff205f0e12e71c48d7b23fe326c05572f245",
+              "maxPerPayment": "100000000",
+              "payees": [
+                "gBxS1f6uyyGPuW5MzGBukidSb71jdsCb5fZaoSzULE5",
+                "k7FaK87WHGVXzkaoHb7CdVPgkKDQhZ29VLDeBVbDfYn",
+                "p2Yicb86aZig616Eav2VWG9vuXR5mEqhtzshZYBxzsV",
+                "swqrv48gsrwpBFbftEwnP2vB4jckpvfGJfXkwaniLCC",
+                "ws91DX9HBAAxGW77BZs5FogRDwpRtcUpiLBpKdPTfWu",
+                "21nS9Wz9sUTQ6MkcYUtnN8aSfPA26xJJP7zqshfzCzqc",
+                "25hjHpTATmkdET17ynDhf1MCuYNDn1z7wXfVw5iaxLAK",
+                "29d2S7vB453rNYFdR5Ycwt7y9haRT5fwVwL9zTmBhfV2",
+                "2DYKaRPBeNM5WdW8rNsYEktjPrnd89Mm4Lzp3qonSzoj",
+                "2HTciirCEfeJeikeHgCTXdfVe1zpoD3ackfU7DrPCL8S",
+                "2MNus2KCpxwXnp19iyXNpWSFtBD2UGjQBAL8AbtywfT9",
+                "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywagzmr",
+                "2VDW9dFE1ZXz4zWAbaBDQFynNVdRpQ73HyfSHMzBSL6Z",
+                "2Z8oHviEbrqDD5kg2sW8h8kYceqdVTnrrPL6Lk2nBfRG",
+                "2d46SEBFCA8SMB1BUAq3z1XJrp3qAXUgQnzkQ85Nvzjy",
+                "2gyPaXeFnTRfVGFguU9yGtJ56yG2qbAVyCfQTW7ygL4g",
+                "2ktgiq7GNkitdMWCLmUtZm4qM8UEWerKXcL4WtAaRfPP",
+                "2poys8aGy427mSkhn4oordqbbHgSBiY961ziaGDBAzi6",
+                "2tjH1S3HZMKLuY1DDN8j9WcMqStdrnDxeRfNdeFmvL2o",
+                "2xea9jWJ9eca3dFiefTeSPP85c6qXqunCqL2h2JNffMW"
+              ]
+            },
+            {
+              "kind": "spendingLimit",
+              "limit": "100000000",
+              "periodSeconds": 2592000
+            }
+          ]
+        },
+        "instruction": {
+          "programId": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+          "accounts": [
+            {
+              "address": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
+              "signer": true,
+              "writable": false
+            },
+            {
+              "address": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "2kGT3zhBgXLGWtv5fozHYnaF34cUdRMQtvgFCDUdqx5q",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "11111111111111111111111111111111",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "Sysvar1nstructions1111111111111111111111111",
+              "signer": false,
+              "writable": false
+            }
+          ],
+          "data": "bddef28be041ad1701c6fa7af3bedbad3a3d65f36aabc97431b1bbe4c2d2f6e0e47ca60203452f5d616d61696e6e65742d70696c6f7400000000000000000000000000000000000000017fec366b000000000100000000020202020202020202020202020202020202020202020202020202020202020202000000008e3b46f0cb5617f04a482a627548ff205f0e12e71c48d7b23fe326c05572f24500e1f50500000000140000000a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f10101010101010101010101010101010101010101010101010101010101010101111111111111111111111111111111111111111111111111111111111111111121212121212121212121212121212121212121212121212121212121212121213131313131313131313131313131313131313131313131313131313131313131414141414141414141414141414141414141414141414141414141414141414151515151515151515151515151515151515151515151515151515151515151516161616161616161616161616161616161616161616161616161616161616161717171717171717171717171717171717171717171717171717171717171717181818181818181818181818181818181818181818181818181818181818181819191919191919191919191919191919191919191919191919191919191919191a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d0100e1f50500000000008d270000"
+        }
+      }
+    },
+    {
+      "fixture": "valid/smallest-amount-no-valid-from.json",
+      "compiled": {
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "account": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+        "ruleId": 1,
+        "rule": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+        "mandateHash": "b1ec1a0802315d5001f01f4c3e3b3965b4a8ab92192d7468f673c5446d4599a9",
+        "args": {
+          "context": {
+            "kind": "token",
+            "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
+          },
+          "name": "6100000000000000000000000000000000000000000000000000000000000000",
+          "validUntil": 1795132801,
+          "signers": [
+            {
+              "kind": "ed25519",
+              "publicKey": "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR"
+            }
+          ],
+          "policies": [
+            {
+              "kind": "payees",
+              "mandateHash": "b1ec1a0802315d5001f01f4c3e3b3965b4a8ab92192d7468f673c5446d4599a9",
+              "maxPerPayment": "1",
+              "payees": ["CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8"]
+            },
+            {
+              "kind": "spendingLimit",
+              "limit": "1",
+              "periodSeconds": 3600
+            }
+          ]
+        },
+        "instruction": {
+          "programId": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+          "accounts": [
+            {
+              "address": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
+              "signer": true,
+              "writable": false
+            },
+            {
+              "address": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "2kGT3zhBgXLGWtv5fozHYnaF34cUdRMQtvgFCDUdqx5q",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "11111111111111111111111111111111",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "Sysvar1nstructions1111111111111111111111111",
+              "signer": false,
+              "writable": false
+            }
+          ],
+          "data": "bddef28be041ad17013b442cb3912157f13a933d0134282d032b5ffecd01a2dbf1b7790608df002ea7610000000000000000000000000000000000000000000000000000000000000001818dff6a00000000010000000002020202020202020202020202020202020202020202020202020202020202020200000000b1ec1a0802315d5001f01f4c3e3b3965b4a8ab92192d7468f673c5446d4599a90100000000000000010000000303030303030303030303030303030303030303030303030303030303030303010100000000000000100e000000"
+        }
+      }
+    },
+    {
+      "fixture": "valid/unicode-description-longest-id.json",
+      "compiled": {
+        "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+        "account": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+        "ruleId": 1,
+        "rule": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+        "mandateHash": "31ce95802286f7ffa8e7d3630ec12af6f0d96eae5e4e17fe4b954eb17bac277b",
+        "args": {
+          "context": {
+            "kind": "token",
+            "mint": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
+          },
+          "name": "756e69636f64652d303132333435363738392d303132333435363738392d7879",
+          "validUntil": 1798761599,
+          "signers": [
+            {
+              "kind": "ed25519",
+              "publicKey": "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR"
+            }
+          ],
+          "policies": [
+            {
+              "kind": "payees",
+              "mandateHash": "31ce95802286f7ffa8e7d3630ec12af6f0d96eae5e4e17fe4b954eb17bac277b",
+              "maxPerPayment": "20000000",
+              "payees": [
+                "CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8",
+                "GgBaCs3NCBuZN12kCJgAW63ydqohFkHEdfdEXBPzLHq"
+              ]
+            },
+            {
+              "kind": "spendingLimit",
+              "limit": "100000000",
+              "periodSeconds": 604800
+            }
+          ]
+        },
+        "instruction": {
+          "programId": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+          "accounts": [
+            {
+              "address": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
+              "signer": true,
+              "writable": true
+            },
+            {
+              "address": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
+              "signer": true,
+              "writable": false
+            },
+            {
+              "address": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "2kGT3zhBgXLGWtv5fozHYnaF34cUdRMQtvgFCDUdqx5q",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+              "signer": false,
+              "writable": true
+            },
+            {
+              "address": "11111111111111111111111111111111",
+              "signer": false,
+              "writable": false
+            },
+            {
+              "address": "Sysvar1nstructions1111111111111111111111111",
+              "signer": false,
+              "writable": false
+            }
+          ],
+          "data": "bddef28be041ad17013b442cb3912157f13a933d0134282d032b5ffecd01a2dbf1b7790608df002ea7756e69636f64652d303132333435363738392d303132333435363738392d7879017fec366b0000000001000000000202020202020202020202020202020202020202020202020202020202020202020000000031ce95802286f7ffa8e7d3630ec12af6f0d96eae5e4e17fe4b954eb17bac277b002d31010000000002000000030303030303030303030303030303030303030303030303030303030303030304040404040404040404040404040404040404040404040404040404040404040100e1f50500000000803a090000"
+        }
+      }
+    }
+  ]
+}

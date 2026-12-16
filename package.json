@@ -19,7 +19,9 @@
     "deploy:account": "pnpm --filter @ambit-xyz/scripts deploy:account",
     "deploy:policy": "pnpm --filter @ambit-xyz/scripts deploy:policy",
     "deploy:program": "pnpm --filter @ambit-xyz/scripts deploy:program",
+    "devnet:mandate": "pnpm --filter @ambit-xyz/scripts devnet:mandate",
     "test:testnet": "pnpm --filter @ambit-xyz/stellar test:testnet",
+    "test:devnet": "pnpm --filter @ambit-xyz/solana test:devnet",
     "test:e2e": "pnpm --filter @ambit-xyz/e2e test",
     "compile:mandate": "pnpm --filter @ambit-xyz/scripts compile:mandate",
     "ambit": "node packages/cli/dist/index.js"

@@ -1,11 +1,15 @@
 // Keeps the package layout honest: which package may depend on which, and which code must run in
-// the browser. apps/ and scripts/ are not checked: they may use Stellar libraries.
+// the browser. apps/ and scripts/ are not checked: they may use chain libraries.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const PACKAGES = new URL("../../", import.meta.url);
 
-const packages = readdirSync(PACKAGES).map((dir) => {
+const directories = readdirSync(PACKAGES, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+
+const packages = directories.map((dir) => {
   const pkg = JSON.parse(readFileSync(new URL(`${dir}/package.json`, PACKAGES), "utf8")) as {
     name: string;
     dependencies?: Record<string, string>;
@@ -35,6 +39,17 @@ describe("package dependencies", () => {
     },
   );
 
+  it.each(packages.filter((p) => p.name !== "@ambit-xyz/solana"))(
+    "$name has no Solana library: only @ambit-xyz/solana may",
+    ({ deps }) => {
+      expect(deps.filter((d) => /^@solana(-program)?\//.test(d))).toEqual([]);
+    },
+  );
+
+  it("solana depends on no Ambit package but mandate", () => {
+    expect(ambit(depsOf("@ambit-xyz/solana"))).toEqual(["@ambit-xyz/mandate"]);
+  });
+
   it("mandate depends on no Ambit package", () => {
     expect(ambit(depsOf("@ambit-xyz/mandate"))).toEqual([]);
   });
@@ -62,8 +77,8 @@ describe("package dependencies", () => {
 });
 
 describe("browser code", () => {
-  // mandate, core and stellar also run in the dashboard, so they must not use Node built-ins.
-  it.each([...sources("mandate"), ...sources("core"), ...sources("stellar")])(
+  // These packages also run in the dashboard, so they must not use Node built-ins.
+  it.each(["mandate", "core", "stellar", "solana"].flatMap(sources))(
     "%s imports no Node built-in",
     (file) => {
       const text = readFileSync(new URL(file, PACKAGES), "utf8");

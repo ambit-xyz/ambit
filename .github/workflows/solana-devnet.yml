@@ -1,0 +1,50 @@
+name: solana-devnet
+
+# The rule matrix on Solana devnet: every check a mandate rule makes, allowed and refused, with
+# each refusal also sent as a transaction so it fails on the chain. It runs against the program
+# already deployed there, at the address in config/networks.json, with a new account and new test
+# tokens per run.
+#
+# Needs the secret SOLANA_DEVNET_KEY: a funded devnet keypair, as the JSON byte array of a Solana
+# CLI keypair file. It pays the fees and rents of the run, a few hundredths of a SOL. It must not
+# be the program's deploy key. Runs without the secret, such as pull requests from forks, skip.
+#
+# Not a required check: devnet resets, RPC limits and a program upgrade can fail it without a
+# code change. The job summary links every transaction it sent.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: solana-devnet-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rule-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SOLANA_DEVNET_KEY: ${{ secrets.SOLANA_DEVNET_KEY }}
+      SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run the rule matrix
+        if: env.SOLANA_DEVNET_KEY != ''
+        run: pnpm test:devnet
+      - name: Skipped
+        if: env.SOLANA_DEVNET_KEY == ''
+        run: echo "SOLANA_DEVNET_KEY is not set, the rule matrix did not run." >> "$GITHUB_STEP_SUMMARY"

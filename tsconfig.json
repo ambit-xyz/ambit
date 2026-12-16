@@ -11,6 +11,9 @@
       "path": "packages/stellar"
     },
     {
+      "path": "packages/solana"
+    },
+    {
       "path": "packages/sdk"
     },
     {

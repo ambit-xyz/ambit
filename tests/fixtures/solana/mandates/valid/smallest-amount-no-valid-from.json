@@ -1,0 +1,25 @@
+{
+  "version": "ambit-mandate/0",
+  "id": "a",
+  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+  "account": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+  "agent": {
+    "label": "research-agent",
+    "signer": {
+      "type": "ed25519",
+      "publicKey": "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR"
+    }
+  },
+  "asset": {
+    "symbol": "USDC",
+    "contract": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
+  },
+  "limits": {
+    "maxPerPayment": "0.000001",
+    "maxPerPeriod": "0.000001",
+    "period": "1h"
+  },
+  "payees": ["CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8"],
+  "validUntil": "2026-11-20T00:00:01Z",
+  "description": "Smallest amount the asset can express"
+}

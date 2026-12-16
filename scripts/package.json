@@ -10,12 +10,15 @@
     "deploy:account": "tsc -b && tsx src/deploy-account.ts",
     "deploy:policy": "tsc -b && tsx src/deploy-policy.ts",
     "deploy:program": "tsc -b && tsx src/solana/deploy-program.ts",
-    "compile:mandate": "tsc -b && tsx src/compile-mandate.ts"
+    "compile:mandate": "tsc -b && tsx src/compile-mandate.ts",
+    "devnet:mandate": "tsc -b && tsx src/solana/devnet-mandate.ts"
   },
   "dependencies": {
     "@ambit-xyz/core": "workspace:*",
     "@ambit-xyz/mandate": "workspace:*",
+    "@ambit-xyz/solana": "workspace:*",
     "@ambit-xyz/stellar": "workspace:*",
+    "@solana/kit": "8.6.0",
     "@stellar/stellar-sdk": "16.4.1"
   },
   "devDependencies": {

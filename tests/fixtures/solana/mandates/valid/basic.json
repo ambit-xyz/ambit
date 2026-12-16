@@ -1,0 +1,29 @@
+{
+  "version": "ambit-mandate/0",
+  "id": "research-agent-dec",
+  "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+  "account": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
+  "agent": {
+    "label": "research-agent",
+    "signer": {
+      "type": "ed25519",
+      "publicKey": "8qbHbw2BbbTHBW1sbeqakYXVKRQM8Ne7pLK7m6CVfeR"
+    }
+  },
+  "asset": {
+    "symbol": "USDC",
+    "contract": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
+  },
+  "limits": {
+    "maxPerPayment": "20",
+    "maxPerPeriod": "100",
+    "period": "1d"
+  },
+  "payees": [
+    "CktRuQ2mttgRGkXJtyksdKHjUdc2C4TgDzyB98oEzy8",
+    "GgBaCs3NCBuZN12kCJgAW63ydqohFkHEdfdEXBPzLHq"
+  ],
+  "validFrom": "2026-11-20T00:00:00Z",
+  "validUntil": "2026-12-31T23:59:59Z",
+  "description": "Pay for market data APIs used by the research agent"
+}

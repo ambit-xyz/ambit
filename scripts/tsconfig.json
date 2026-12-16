@@ -11,6 +11,7 @@
   "references": [
     { "path": "../packages/mandate" },
     { "path": "../packages/core" },
-    { "path": "../packages/stellar" }
+    { "path": "../packages/stellar" },
+    { "path": "../packages/solana" }
   ]
 }
