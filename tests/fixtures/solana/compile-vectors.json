@@ -3,7 +3,7 @@
   "context": {
     "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1": {
       "now": "2026-11-20T00:00:00Z",
-      "programId": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+      "programId": "BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK",
       "ruleId": 1,
       "owner": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
       "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
@@ -17,7 +17,7 @@
     },
     "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp": {
       "now": "2026-11-20T00:00:00Z",
-      "programId": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+      "programId": "BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK",
       "ruleId": 1,
       "owner": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
       "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
@@ -38,7 +38,7 @@
         "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
         "account": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
         "ruleId": 1,
-        "rule": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+        "rule": "68SVMsp2ko2UZ8TEM6vQQTep6xr3nSF6Ttdyjjo1qjJx",
         "mandateHash": "e96b288875203ba522ae9f1804afb04a3a1a815bb4b52da8b5464e69251f5b7a",
         "args": {
           "context": {
@@ -71,7 +71,7 @@
           ]
         },
         "instruction": {
-          "programId": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+          "programId": "BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK",
           "accounts": [
             {
               "address": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
@@ -89,12 +89,12 @@
               "writable": true
             },
             {
-              "address": "2kGT3zhBgXLGWtv5fozHYnaF34cUdRMQtvgFCDUdqx5q",
+              "address": "ACf8u3HvcXmycLEWG9AYEdwt8XdR1WeMqw6B8ZPyVAVa",
               "signer": false,
               "writable": true
             },
             {
-              "address": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+              "address": "68SVMsp2ko2UZ8TEM6vQQTep6xr3nSF6Ttdyjjo1qjJx",
               "signer": false,
               "writable": true
             },
@@ -119,7 +119,7 @@
         "network": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
         "account": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
         "ruleId": 1,
-        "rule": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+        "rule": "68SVMsp2ko2UZ8TEM6vQQTep6xr3nSF6Ttdyjjo1qjJx",
         "mandateHash": "8e3b46f0cb5617f04a482a627548ff205f0e12e71c48d7b23fe326c05572f245",
         "args": {
           "context": {
@@ -170,7 +170,7 @@
           ]
         },
         "instruction": {
-          "programId": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+          "programId": "BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK",
           "accounts": [
             {
               "address": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
@@ -188,12 +188,12 @@
               "writable": true
             },
             {
-              "address": "2kGT3zhBgXLGWtv5fozHYnaF34cUdRMQtvgFCDUdqx5q",
+              "address": "ACf8u3HvcXmycLEWG9AYEdwt8XdR1WeMqw6B8ZPyVAVa",
               "signer": false,
               "writable": true
             },
             {
-              "address": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+              "address": "68SVMsp2ko2UZ8TEM6vQQTep6xr3nSF6Ttdyjjo1qjJx",
               "signer": false,
               "writable": true
             },
@@ -218,7 +218,7 @@
         "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
         "account": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
         "ruleId": 1,
-        "rule": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+        "rule": "68SVMsp2ko2UZ8TEM6vQQTep6xr3nSF6Ttdyjjo1qjJx",
         "mandateHash": "b1ec1a0802315d5001f01f4c3e3b3965b4a8ab92192d7468f673c5446d4599a9",
         "args": {
           "context": {
@@ -248,7 +248,7 @@
           ]
         },
         "instruction": {
-          "programId": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+          "programId": "BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK",
           "accounts": [
             {
               "address": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
@@ -266,12 +266,12 @@
               "writable": true
             },
             {
-              "address": "2kGT3zhBgXLGWtv5fozHYnaF34cUdRMQtvgFCDUdqx5q",
+              "address": "ACf8u3HvcXmycLEWG9AYEdwt8XdR1WeMqw6B8ZPyVAVa",
               "signer": false,
               "writable": true
             },
             {
-              "address": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+              "address": "68SVMsp2ko2UZ8TEM6vQQTep6xr3nSF6Ttdyjjo1qjJx",
               "signer": false,
               "writable": true
             },
@@ -296,7 +296,7 @@
         "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
         "account": "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi",
         "ruleId": 1,
-        "rule": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+        "rule": "68SVMsp2ko2UZ8TEM6vQQTep6xr3nSF6Ttdyjjo1qjJx",
         "mandateHash": "31ce95802286f7ffa8e7d3630ec12af6f0d96eae5e4e17fe4b954eb17bac277b",
         "args": {
           "context": {
@@ -329,7 +329,7 @@
           ]
         },
         "instruction": {
-          "programId": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+          "programId": "BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK",
           "accounts": [
             {
               "address": "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
@@ -347,12 +347,12 @@
               "writable": true
             },
             {
-              "address": "2kGT3zhBgXLGWtv5fozHYnaF34cUdRMQtvgFCDUdqx5q",
+              "address": "ACf8u3HvcXmycLEWG9AYEdwt8XdR1WeMqw6B8ZPyVAVa",
               "signer": false,
               "writable": true
             },
             {
-              "address": "D9gCsWD4XpxYHAnHgUobAtq8UU1Z7LBv6vj4cxy5zyq2",
+              "address": "68SVMsp2ko2UZ8TEM6vQQTep6xr3nSF6Ttdyjjo1qjJx",
               "signer": false,
               "writable": true
             },

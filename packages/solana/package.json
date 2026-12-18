@@ -18,7 +18,8 @@
     "build": "tsc -b",
     "generate": "node generate.mjs",
     "typecheck": "tsc -p tsconfig.test.json",
-    "test:devnet": "tsc -b && tsc -p tsconfig.test.json && vitest run --config vitest.devnet.config.ts"
+    "test:devnet": "tsc -b && tsc -p tsconfig.test.json && vitest run --config vitest.devnet.config.ts",
+    "capture:replay": "tsc -b && tsc -p tsconfig.test.json && vitest run --config vitest.capture.config.ts"
   },
   "dependencies": {
     "@ambit-xyz/mandate": "workspace:*",

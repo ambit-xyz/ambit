@@ -20,7 +20,7 @@ use instructions::*;
 use states::*;
 use utils::webauthn::WebAuthnAssertion;
 
-declare_id!("AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq");
+declare_id!("BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK");
 
 #[program]
 pub mod ambit_account {

@@ -36,13 +36,13 @@
   "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1": {
     "cluster": "devnet",
     "rpcUrl": "https://api.devnet.solana.com",
-    "ambitSigner": "8B9EmP53t6HxJ3dFGWGiWTgeAgzXE5tTi85QweAPRVr7",
+    "ambitSigner": "2YTs8iqJk3sb1S2sY5jbBsczxqwcFzdsUarNYaUTyrog",
     "assets": {
       "USDC": { "contract": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", "decimals": 6 }
     },
     "programs": {
-      "ambitAccount": "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
-      "ambitAccountBinaryHash": "27e42990d07eece5d5ebc9cee3298697b80ccb96c3783697354c23c4ee2c20a0"
+      "ambitAccount": "BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK",
+      "ambitAccountBinaryHash": "449217914100f701366e013b1eaa289cf5e173bcd4a98ec3062562dd090a0c69"
     }
   }
 }

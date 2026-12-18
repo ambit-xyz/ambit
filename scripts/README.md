@@ -61,7 +61,8 @@ pnpm deploy:program --dry-run --upgrade     # every check, nothing sent
 pnpm deploy:program --upgrade --write       # replace the code on devnet and record it
 ```
 
-Builds the program for the cluster (`cargo build-sbf --features <cluster>` in `contracts/solana`),
+Builds the program for the cluster (`cargo build-sbf --features <cluster> --arch v3` in
+`contracts/solana`, because clusters no longer accept a deployment of an older SBF version),
 deploys `target/deploy/ambit_account.so` with `solana program deploy`, then dumps the program from
 the cluster and compares it with the binary. Needs the Solana CLI on the `PATH`.
 

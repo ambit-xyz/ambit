@@ -10,10 +10,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-ambit_account = "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq"
+ambit_account = "BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK"
 
 [programs.devnet]
-ambit_account = "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq"
+ambit_account = "BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK"
 
 [provider]
 cluster = "localnet"

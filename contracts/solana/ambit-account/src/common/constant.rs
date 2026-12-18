@@ -16,7 +16,7 @@ compile_error!("AMBIT_SIGNER has no mainnet key yet: set it before building for 
 /// to a signer of the rule. It is a signer of no rule, so on its own it moves nothing, and a
 /// Default rule never asks for it.
 #[cfg(feature = "devnet")]
-pub const AMBIT_SIGNER: Pubkey = pubkey!("8B9EmP53t6HxJ3dFGWGiWTgeAgzXE5tTi85QweAPRVr7");
+pub const AMBIT_SIGNER: Pubkey = pubkey!("2YTs8iqJk3sb1S2sY5jbBsczxqwcFzdsUarNYaUTyrog");
 
 /// The key of `LOCAL_AMBIT_SIGNER_SEED`, whose secret is public. A build with no network feature
 /// must never be deployed.

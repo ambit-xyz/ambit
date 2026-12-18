@@ -17,7 +17,7 @@ describe("solanaConfig", () => {
     expect(config.assets).toEqual([
       { symbol: "USDC", contract: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", decimals: 6 },
     ]);
-    expect(config.programs.ambitAccount).toBe("AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq");
+    expect(config.programs.ambitAccount).toBe("BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK");
   });
 
   it("names the Ambit signer the program is built with for devnet", () => {

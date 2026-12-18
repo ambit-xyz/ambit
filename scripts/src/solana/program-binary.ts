@@ -26,12 +26,15 @@ export const declaredAmbitSigner = (feature: string): string => {
   return match[1];
 };
 
+/** Clusters refuse to deploy older SBF versions, and `cargo build-sbf` still defaults to v0. */
+const SBF_ARCH = "v3";
+
 /**
  * Builds the program for one network. A build without a network feature carries a test key as
  * `AMBIT_SIGNER`, so the binary to deploy is always built here.
  */
 export const buildProgram = (feature: string): void => {
-  execFileSync("cargo", ["build-sbf", "--features", feature], {
+  execFileSync("cargo", ["build-sbf", "--features", feature, "--arch", SBF_ARCH], {
     cwd: fileURLToPath(WORKSPACE),
     stdio: ["ignore", "inherit", "inherit"],
   });

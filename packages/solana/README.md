@@ -188,6 +188,9 @@ The rule matrix also needs `SOLANA_DEVNET_AMBIT_SIGNER`, the keypair file of the
 program on devnet is built with, to sign its payments.
 
 The offline tests replay accounts read from devnet once (`tests/fixtures/solana/devnet-accounts.json`).
+After a deployment under a new program address, or a change of an account layout, write that file
+again with `pnpm --filter @ambit-xyz/solana capture:replay`. It takes the same two environment
+variables as the rule matrix, creates a new account and mandate on devnet and makes two payments.
 
 The rule matrix runs against the program deployed on devnet, with a new account and two new test
 tokens per run: one stands for USDC, the other is a token the mandate does not cover. For every

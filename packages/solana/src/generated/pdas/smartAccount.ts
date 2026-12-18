@@ -26,7 +26,7 @@ export async function findSmartAccountPda(
 ): Promise<ProgramDerivedAddress> {
   const {
     programAddress:
-      programAddressInput = "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq" as Address<"AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq">,
+      programAddressInput = "BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK" as Address<"BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK">,
   } = config;
   const programAddress =
     typeof programAddressInput === "string"

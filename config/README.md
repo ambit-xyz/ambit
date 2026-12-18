@@ -72,7 +72,7 @@ Testnet is reset from time to time. After a reset these addresses are gone and m
 | ----------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Chain ID reference      | `EtWTRABZaYq6iMfeYKouRu166VU2xqa1`             | `getGenesisHash`, truncated as the [Solana CAIP-2 namespace](https://namespaces.chainagnostic.org/solana/caip2) defines                             |
 | `assets.USDC.contract`  | `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` | [Circle USDC contract addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses). SPL Token mint, 6 decimals read from the chain |
-| `programs.ambitAccount` | `AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq` | `solana program deploy`, see below                                                                                                                  |
+| `programs.ambitAccount` | `BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK` | `solana program deploy`, see below                                                                                                                  |
 | `ambitSigner`           | `8B9EmP53t6HxJ3dFGWGiWTgeAgzXE5tTi85QweAPRVr7` | `AMBIT_SIGNER` of the `devnet` build in `contracts/solana/ambit-account/src/common/constant.rs`                                                     |
 
 `programs.ambitAccount` and `programs.ambitAccountBinaryHash` (SHA-256 of the deployed program
