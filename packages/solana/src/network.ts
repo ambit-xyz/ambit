@@ -7,6 +7,11 @@ const NETWORKS_FILE = "config/networks.json";
 export type SolanaNetworkConfig = {
   cluster: string;
   rpcUrl: string | null;
+  /**
+   * The key that signs every payment under a mandate, next to the agent's. It is the
+   * `AMBIT_SIGNER` the program was built with for the network, which refuses any other.
+   */
+  ambitSigner: string | null;
   assets: AssetInfo[];
   programs: { ambitAccount: string | null; ambitAccountBinaryHash: string | null };
 };
@@ -59,11 +64,14 @@ const readAsset = (symbol: string, raw: unknown): AssetInfo[] => {
 
 export const solanaConfig = (entry: unknown): SolanaNetworkConfig => {
   if (!isObject(entry)) return fail("the network entry");
-  checkKeys(entry, ["cluster", "rpcUrl", "assets", "programs"], "");
+  checkKeys(entry, ["cluster", "rpcUrl", "ambitSigner", "assets", "programs"], "");
 
-  const { cluster, rpcUrl, assets, programs } = entry;
+  const { cluster, rpcUrl, ambitSigner, assets, programs } = entry;
   if (typeof cluster !== "string" || cluster === "") return fail("cluster");
   if (rpcUrl !== null && !isHttpsUrl(rpcUrl)) return fail("rpcUrl");
+  if (ambitSigner !== null && !(typeof ambitSigner === "string" && isAddress(ambitSigner))) {
+    return fail("ambitSigner");
+  }
   if (!isObject(assets)) return fail("assets");
   if (!isObject(programs)) return fail("programs");
   checkKeys(programs, ["ambitAccount", "ambitAccountBinaryHash"], "programs.");
@@ -82,6 +90,7 @@ export const solanaConfig = (entry: unknown): SolanaNetworkConfig => {
   return {
     cluster,
     rpcUrl: rpcUrl as string | null,
+    ambitSigner,
     assets: Object.entries(assets).flatMap(([symbol, raw]) => readAsset(symbol, raw)),
     programs: { ambitAccount, ambitAccountBinaryHash },
   };

@@ -220,6 +220,12 @@
           "optional": true
         },
         {
+          "name": "ambit_signer",
+          "docs": ["Checked against `AMBIT_SIGNER` for a Token rule. Left out for a Default rule."],
+          "signer": true,
+          "optional": true
+        },
+        {
           "name": "smart_account"
         },
         {
@@ -403,6 +409,11 @@
       "code": 6018,
       "name": "PasskeyChallengeMismatch",
       "msg": "The passkey signed something other than this action at the current nonce"
+    },
+    {
+      "code": 6019,
+      "name": "AmbitSignerMissing",
+      "msg": "A transfer under a Token rule needs the signature of the Ambit signer"
     }
   ],
   "types": [

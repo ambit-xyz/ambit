@@ -53,8 +53,11 @@ export const AMBIT_ACCOUNT_ERROR__PASSKEY_NOT_VERIFIED = 0x1780; // 6016
 export const AMBIT_ACCOUNT_ERROR__INVALID_PASSKEY_ASSERTION = 0x1781; // 6017
 /** PasskeyChallengeMismatch: The passkey signed something other than this action at the current nonce */
 export const AMBIT_ACCOUNT_ERROR__PASSKEY_CHALLENGE_MISMATCH = 0x1782; // 6018
+/** AmbitSignerMissing: A transfer under a Token rule needs the signature of the Ambit signer */
+export const AMBIT_ACCOUNT_ERROR__AMBIT_SIGNER_MISSING = 0x1783; // 6019
 
 export type AmbitAccountError =
+  | typeof AMBIT_ACCOUNT_ERROR__AMBIT_SIGNER_MISSING
   | typeof AMBIT_ACCOUNT_ERROR__AMOUNT_ABOVE_CAP
   | typeof AMBIT_ACCOUNT_ERROR__AMOUNT_NOT_POSITIVE
   | typeof AMBIT_ACCOUNT_ERROR__INVALID_LIMITS
@@ -78,6 +81,7 @@ export type AmbitAccountError =
 let ambitAccountErrorMessages: Record<AmbitAccountError, string> | undefined;
 if (process.env["NODE_ENV"] !== "production") {
   ambitAccountErrorMessages = {
+    [AMBIT_ACCOUNT_ERROR__AMBIT_SIGNER_MISSING]: `A transfer under a Token rule needs the signature of the Ambit signer`,
     [AMBIT_ACCOUNT_ERROR__AMOUNT_ABOVE_CAP]: `The amount is above the cap per payment`,
     [AMBIT_ACCOUNT_ERROR__AMOUNT_NOT_POSITIVE]: `The amount must be greater than zero`,
     [AMBIT_ACCOUNT_ERROR__INVALID_LIMITS]: `Caps and the period must be positive, cap per payment at most cap per period`,

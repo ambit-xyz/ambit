@@ -3,7 +3,7 @@
 The client for the `ambit-account` program (`contracts/solana/ambit-account`), and the only
 package under `packages/` that imports a Solana SDK. It turns a mandate into a rule, reads accounts
 and mandates, runs the owner's calls with a wallet the caller passes, and builds, simulates, signs
-and sends an agent's payment.
+and sends an agent's payment, which also needs the signature of the network's Ambit signer.
 
 It depends on `@ambit-xyz/mandate` only. Its callers use it directly, with plain data in and out:
 addresses are base58 strings, amounts are `bigint` base units, times are Unix seconds.
@@ -30,7 +30,7 @@ const client = solana({
 | `src/compile.ts` | Mandate to `add_context_rule`, pure                              |
 | `src/reads.ts`   | Accounts, rules and mandates from the chain                      |
 | `src/owner.ts`   | Create account, install and revoke a mandate, fund, withdraw     |
-| `src/payment.ts` | Build, simulate, sign, submit and find an agent's payment        |
+| `src/payment.ts` | Build, simulate, sign as agent and as Ambit, submit, find        |
 | `src/refusal.ts` | Transaction errors to a reason and a plain sentence              |
 | `src/profile.ts` | The Solana format profile that `validateMandate` takes           |
 | `src/network.ts` | Checks a `solana:*` entry of `config/networks.json`              |
@@ -118,13 +118,34 @@ const built = await client.buildTransfer({
 });
 const simulation = await client.simulateTransfer(built); // { ok } or { ok: false, refusal }
 const signed = await client.signTransfer(built, agentSecretKey); // signed.signature identifies the payment
-const status = await client.submitTransfer(signed); // confirmed, failed or expired
+const transaction = await client.addAmbitSignature(signed.transaction, ambitSignerSecretKey);
+const status = await client.submitTransfer({ ...signed, transaction }); // confirmed, failed or expired
 await client.findPayment(signed.signature, signed.lastValidBlockHeight);
 ```
 
+The program pays under a mandate rule only in a transaction that two keys signed: a signer of the
+rule, which is the agent, and the network's Ambit signer (`client.ambitSigner`, the `ambitSigner`
+of `config/networks.json`, which is the `AMBIT_SIGNER` the program is built with). `buildTransfer`
+names both as signers and returns the transaction unsigned. The agent signs first, then the
+service that holds the Ambit signer's key. An owner's `withdraw` needs neither: the owner's signer
+alone is enough.
+
+When the agent signs elsewhere, the transaction travels in the base64 wire format:
+
+```ts
+const wire = client.transactionToWire(built); // unsigned, for the agent's wallet
+// ... the agent signs and returns the transaction ...
+const returned = client.transactionFromWire(returnedWire);
+if (!client.sameMessage(built, returned)) throw new Error("not the transaction that was built");
+const transaction = await client.addAmbitSignature(returned, ambitSignerSecretKey);
+```
+
+`sameMessage` compares message bytes only. `addAmbitSignature` refuses a transaction the key is
+not a signer of, and one where another signature is missing or does not verify.
+
 - `to` is the payee's wallet. The payment goes to its associated token account for the asset,
   which must exist: the program creates no token accounts.
-- The agent key signs and pays the fee, so it needs a little SOL.
+- The agent key signs and pays the fee, so it needs a little SOL. The Ambit signer pays nothing.
 - The signature is known before anything is sent. Record it first: a payment whose outcome was
   never seen is then found with `findPayment`.
 - `submitTransfer` sends once and does not ask the RPC node to simulate again. A payment the
@@ -148,6 +169,7 @@ meet:
 | `amountAboveCap`      | `AmountAboveCap`                                       | 6006 |
 | `periodCapReached`    | `PeriodCapReached`                                     | 6007 |
 | `periodHistoryFull`   | `PeriodHistoryFull`                                    | 6008 |
+| `ambitSignerMissing`  | `AmbitSignerMissing`                                   | 6019 |
 | `insufficientBalance` | SPL Token, in the program                              | 1    |
 | `payeeCannotReceive`  | The payee's token account is missing (simulation only) | 3012 |
 | `feeNotCovered`       | The fee payer holds too little SOL                     | none |
@@ -161,6 +183,9 @@ Codes 6009 to 6018 are mistakes in an owner call and keep the program's names. A
 pnpm test                                             # offline, with the rest of the workspace
 SOLANA_DEVNET_WALLET=<keypair file> pnpm test:devnet  # the rule matrix on devnet, about 2 minutes
 ```
+
+The rule matrix also needs `SOLANA_DEVNET_AMBIT_SIGNER`, the keypair file of the Ambit signer the
+program on devnet is built with, to sign its payments.
 
 The offline tests replay accounts read from devnet once (`tests/fixtures/solana/devnet-accounts.json`).
 

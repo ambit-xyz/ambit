@@ -66,6 +66,7 @@ export function getTransferDiscriminatorBytes(): ReadonlyUint8Array {
 export type TransferInstruction<
   TProgram extends string = typeof AMBIT_ACCOUNT_PROGRAM_ADDRESS,
   TAccountAuthority extends string | AccountMeta<string> = string,
+  TAccountAmbitSigner extends string | AccountMeta<string> = string,
   TAccountSmartAccount extends string | AccountMeta<string> = string,
   TAccountRule extends string | AccountMeta<string> = string,
   TAccountVault extends string | AccountMeta<string> = string,
@@ -85,6 +86,10 @@ export type TransferInstruction<
         ? ReadonlySignerAccount<TAccountAuthority> &
             AccountSignerMeta<TAccountAuthority>
         : TAccountAuthority,
+      TAccountAmbitSigner extends string
+        ? ReadonlySignerAccount<TAccountAmbitSigner> &
+            AccountSignerMeta<TAccountAmbitSigner>
+        : TAccountAmbitSigner,
       TAccountSmartAccount extends string
         ? ReadonlyAccount<TAccountSmartAccount>
         : TAccountSmartAccount,
@@ -155,6 +160,7 @@ export function getTransferInstructionDataCodec(): Codec<
 
 export type TransferAsyncInput<
   TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
+  TAccountAmbitSigner extends InstructionSignerInput = InstructionSignerInput,
   TAccountSmartAccount extends InstructionAccountInput =
     InstructionAccountInput,
   TAccountRule extends InstructionAccountInput = InstructionAccountInput,
@@ -168,6 +174,8 @@ export type TransferAsyncInput<
     InstructionAccountInput,
 > = {
   authority?: TAccountAuthority;
+  /** Checked against `AMBIT_SIGNER` for a Token rule. Left out for a Default rule. */
+  ambitSigner?: TAccountAmbitSigner;
   smartAccount: TAccountSmartAccount;
   rule: TAccountRule;
   vault?: TAccountVault;
@@ -182,6 +190,7 @@ export type TransferAsyncInput<
 
 export async function getTransferInstructionAsync<
   TAccountAuthority extends InstructionSignerInput,
+  TAccountAmbitSigner extends InstructionSignerInput,
   TAccountSmartAccount extends InstructionAccountInput,
   TAccountRule extends InstructionAccountInput,
   TAccountVault extends InstructionAccountInput,
@@ -194,6 +203,7 @@ export async function getTransferInstructionAsync<
 >(
   input: TransferAsyncInput<
     TAccountAuthority,
+    TAccountAmbitSigner,
     TAccountSmartAccount,
     TAccountRule,
     TAccountVault,
@@ -212,6 +222,10 @@ export async function getTransferInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountAuthority,
       InstructionAccountInputAddress<TAccountAuthority>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountAmbitSigner,
+      InstructionAccountInputAddress<TAccountAmbitSigner>
     >,
     ResolvedInstructionAccountMeta<
       TAccountSmartAccount,
@@ -262,6 +276,11 @@ export async function getTransferInstructionAsync<
   const originalAccounts = {
     authority: {
       value: input.authority ?? null,
+      isSigner: true,
+      isWritable: false,
+    },
+    ambitSigner: {
+      value: input.ambitSigner ?? null,
       isSigner: true,
       isWritable: false,
     },
@@ -322,6 +341,7 @@ export async function getTransferInstructionAsync<
   return Object.freeze({
     accounts: [
       getAccountMeta("authority", accounts.authority),
+      getAccountMeta("ambitSigner", accounts.ambitSigner),
       getAccountMeta("smartAccount", accounts.smartAccount),
       getAccountMeta("rule", accounts.rule),
       getAccountMeta("vault", accounts.vault),
@@ -340,6 +360,10 @@ export async function getTransferInstructionAsync<
     ResolvedInstructionAccountMeta<
       TAccountAuthority,
       InstructionAccountInputAddress<TAccountAuthority>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountAmbitSigner,
+      InstructionAccountInputAddress<TAccountAmbitSigner>
     >,
     ResolvedInstructionAccountMeta<
       TAccountSmartAccount,
@@ -378,6 +402,7 @@ export async function getTransferInstructionAsync<
 
 export type TransferInput<
   TAccountAuthority extends InstructionSignerInput = InstructionSignerInput,
+  TAccountAmbitSigner extends InstructionSignerInput = InstructionSignerInput,
   TAccountSmartAccount extends InstructionAccountInput =
     InstructionAccountInput,
   TAccountRule extends InstructionAccountInput = InstructionAccountInput,
@@ -391,6 +416,8 @@ export type TransferInput<
     InstructionAccountInput,
 > = {
   authority?: TAccountAuthority;
+  /** Checked against `AMBIT_SIGNER` for a Token rule. Left out for a Default rule. */
+  ambitSigner?: TAccountAmbitSigner;
   smartAccount: TAccountSmartAccount;
   rule: TAccountRule;
   vault: TAccountVault;
@@ -405,6 +432,7 @@ export type TransferInput<
 
 export function getTransferInstruction<
   TAccountAuthority extends InstructionSignerInput,
+  TAccountAmbitSigner extends InstructionSignerInput,
   TAccountSmartAccount extends InstructionAccountInput,
   TAccountRule extends InstructionAccountInput,
   TAccountVault extends InstructionAccountInput,
@@ -417,6 +445,7 @@ export function getTransferInstruction<
 >(
   input: TransferInput<
     TAccountAuthority,
+    TAccountAmbitSigner,
     TAccountSmartAccount,
     TAccountRule,
     TAccountVault,
@@ -434,6 +463,10 @@ export function getTransferInstruction<
   ResolvedInstructionAccountMeta<
     TAccountAuthority,
     InstructionAccountInputAddress<TAccountAuthority>
+  >,
+  ResolvedInstructionAccountMeta<
+    TAccountAmbitSigner,
+    InstructionAccountInputAddress<TAccountAmbitSigner>
   >,
   ResolvedInstructionAccountMeta<
     TAccountSmartAccount,
@@ -486,6 +519,11 @@ export function getTransferInstruction<
       isSigner: true,
       isWritable: false,
     },
+    ambitSigner: {
+      value: input.ambitSigner ?? null,
+      isSigner: true,
+      isWritable: false,
+    },
     smartAccount: {
       value: input.smartAccount ?? null,
       isSigner: false,
@@ -532,6 +570,7 @@ export function getTransferInstruction<
   return Object.freeze({
     accounts: [
       getAccountMeta("authority", accounts.authority),
+      getAccountMeta("ambitSigner", accounts.ambitSigner),
       getAccountMeta("smartAccount", accounts.smartAccount),
       getAccountMeta("rule", accounts.rule),
       getAccountMeta("vault", accounts.vault),
@@ -550,6 +589,10 @@ export function getTransferInstruction<
     ResolvedInstructionAccountMeta<
       TAccountAuthority,
       InstructionAccountInputAddress<TAccountAuthority>
+    >,
+    ResolvedInstructionAccountMeta<
+      TAccountAmbitSigner,
+      InstructionAccountInputAddress<TAccountAmbitSigner>
     >,
     ResolvedInstructionAccountMeta<
       TAccountSmartAccount,
@@ -593,14 +636,16 @@ export type ParsedTransferInstruction<
   programAddress: Address<TProgram>;
   accounts: {
     authority?: TAccountMetas[0] | undefined;
-    smartAccount: TAccountMetas[1];
-    rule: TAccountMetas[2];
-    vault: TAccountMetas[3];
-    mint: TAccountMetas[4];
-    source: TAccountMetas[5];
-    destination: TAccountMetas[6];
-    tokenProgram: TAccountMetas[7];
-    instructions?: TAccountMetas[8] | undefined;
+    /** Checked against `AMBIT_SIGNER` for a Token rule. Left out for a Default rule. */
+    ambitSigner?: TAccountMetas[1] | undefined;
+    smartAccount: TAccountMetas[2];
+    rule: TAccountMetas[3];
+    vault: TAccountMetas[4];
+    mint: TAccountMetas[5];
+    source: TAccountMetas[6];
+    destination: TAccountMetas[7];
+    tokenProgram: TAccountMetas[8];
+    instructions?: TAccountMetas[9] | undefined;
   };
   data: TransferInstructionData;
 };
@@ -613,12 +658,12 @@ export function parseTransferInstruction<
     InstructionWithAccounts<TAccountMetas> &
     InstructionWithData<ReadonlyUint8Array>,
 ): ParsedTransferInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 9) {
+  if (instruction.accounts.length < 10) {
     throw new SolanaError(
       SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
       {
         actualAccountMetas: instruction.accounts.length,
-        expectedAccountMetas: 9,
+        expectedAccountMetas: 10,
       },
     );
   }
@@ -638,6 +683,7 @@ export function parseTransferInstruction<
     programAddress: instruction.programAddress,
     accounts: {
       authority: getNextOptionalAccount(),
+      ambitSigner: getNextOptionalAccount(),
       smartAccount: getNextAccount(),
       rule: getNextAccount(),
       vault: getNextAccount(),

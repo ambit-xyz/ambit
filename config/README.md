@@ -16,6 +16,10 @@ of the cluster's genesis hash.
 - `ambitPolicyWasmHash`: SHA-256 of the `ambit-policy` WASM deployed at `policies.ambitPolicy`.
 - `verifiers`, `policies`: deployed contract addresses.
 - `stellar:pubnet` `rpcUrl`: provider not chosen yet.
+- `ambitSigner` (Solana): the public key that must sign every payment under a mandate, next to
+  the agent's. It is the `AMBIT_SIGNER` constant `ambit-account` is built with for the network,
+  and the program refuses any other key. A test and the deploy script compare the two. `null`
+  means the program has no build for the network yet.
 
 ## Sources (testnet, checked 2026-11-19)
 
@@ -69,6 +73,7 @@ Testnet is reset from time to time. After a reset these addresses are gone and m
 | Chain ID reference      | `EtWTRABZaYq6iMfeYKouRu166VU2xqa1`             | `getGenesisHash`, truncated as the [Solana CAIP-2 namespace](https://namespaces.chainagnostic.org/solana/caip2) defines                             |
 | `assets.USDC.contract`  | `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` | [Circle USDC contract addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses). SPL Token mint, 6 decimals read from the chain |
 | `programs.ambitAccount` | `AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq` | `solana program deploy`, see below                                                                                                                  |
+| `ambitSigner`           | `8B9EmP53t6HxJ3dFGWGiWTgeAgzXE5tTi85QweAPRVr7` | `AMBIT_SIGNER` of the `devnet` build in `contracts/solana/ambit-account/src/common/constant.rs`                                                     |
 
 `programs.ambitAccount` and `programs.ambitAccountBinaryHash` (SHA-256 of the deployed program
 binary) are written by `pnpm deploy:program --write` (see `scripts/README.md`).
@@ -80,6 +85,10 @@ binary) are written by `pnpm deploy:program --write` (see `scripts/README.md`).
 | Deploy tx              | `4hVHTNovTnrbTRV5e1cpqphTzaD6PhcxrfWeiLsoHka8vULo8VX2tb73z3h1KHnNdaXrdretNSidnEHkNCEsQqYm` |
 | Program binary SHA-256 | `27e42990d07eece5d5ebc9cee3298697b80ccb96c3783697354c23c4ee2c20a0`                         |
 | Upgrade authority      | `G1RoPc9jjrDExQA7LTs81VpzcgEVC3ni96EENNvg9RGi`                                             |
+
+The program deployed on 2026-12-14 predates `AMBIT_SIGNER`: it lets an agent pay alone and takes
+a `transfer` with other accounts than this client builds. Agent payments built by this repository
+work on devnet only after an upgrade to the current build.
 
 The program is upgradeable on devnet: the upgrade authority can replace its code, and with it the
 rules of every account. It is for testing only. There is no mainnet entry: the program is not

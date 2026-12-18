@@ -36,6 +36,7 @@
   "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1": {
     "cluster": "devnet",
     "rpcUrl": "https://api.devnet.solana.com",
+    "ambitSigner": "8B9EmP53t6HxJ3dFGWGiWTgeAgzXE5tTi85QweAPRVr7",
     "assets": {
       "USDC": { "contract": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU", "decimals": 6 }
     },

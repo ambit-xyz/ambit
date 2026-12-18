@@ -6,10 +6,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   getAddContextRuleInstruction,
   getRemoveContextRuleInstruction,
+  getTransferInstructionAsync,
   ruleContext,
   ruleSigner,
 } from "../../src/generated/index.js";
-import { OWNER_RULE_ID, ruleAddress, TransactionRefused } from "../../src/index.js";
+import {
+  OWNER_RULE_ID,
+  ruleAddress,
+  TransactionRefused,
+  tokenAccountAddress,
+} from "../../src/index.js";
 import { writeSummary } from "./summary.js";
 import {
   balanceOf,
@@ -161,6 +167,30 @@ describe("the agent", () => {
       },
       { programAddress: programAddress() },
     );
+
+  it("cannot pay without Ambit's signature", async () => {
+    const mint = address(world.mint);
+    const alone = await getTransferInstructionAsync(
+      {
+        authority: world.agent.signer,
+        smartAccount: address(world.account),
+        rule: await rulePda(rule),
+        mint,
+        source: await tokenAccountAddress(mint, world.vault),
+        destination: await tokenAccountAddress(mint, world.payee),
+        amount: 1n,
+        assertion: null,
+      },
+      { programAddress: programAddress() },
+    );
+    await expectInstructionRefused(
+      world,
+      "agent pays without Ambit",
+      world.agent.signer,
+      alone,
+      "ambitSignerMissing",
+    );
+  });
 
   it("cannot add a rule, under the owner rule or under its own", async () => {
     const next = (await world.client.readAccount(world.account))?.nextRuleId as number;
