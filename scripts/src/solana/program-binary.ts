@@ -1,21 +1,50 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const WORKSPACE = new URL("../../../contracts/solana/", import.meta.url);
 const SOURCE = new URL("ambit-account/src/lib.rs", WORKSPACE);
+const CONSTANTS = new URL("ambit-account/src/common/constant.rs", WORKSPACE);
 
-/** Where `anchor build` writes the program. */
+/** The program's cargo features that select a network, by the network's `cluster` name. */
+const NETWORK_FEATURES: Record<string, string> = { devnet: "devnet" };
+
+export const networkFeature = (cluster: string): string => {
+  const feature = NETWORK_FEATURES[cluster];
+  if (!feature) throw new Error(`ambit-account has no build for the cluster ${cluster}`);
+  return feature;
+};
+
+/** The `AMBIT_SIGNER` a build with `feature` is compiled with. */
+export const declaredAmbitSigner = (feature: string): string => {
+  const declaration = new RegExp(
+    `#\\[cfg\\(feature = "${feature}"\\)\\]\\s*pub const AMBIT_SIGNER: Pubkey = pubkey!\\("(\\w+)"\\);`,
+  );
+  const match = declaration.exec(readFileSync(CONSTANTS, "utf8"));
+  if (!match?.[1]) throw new Error(`AMBIT_SIGNER for ${feature} not found in the program source`);
+  return match[1];
+};
+
+/**
+ * Builds the program for one network. A build without a network feature carries a test key as
+ * `AMBIT_SIGNER`, so the binary to deploy is always built here.
+ */
+export const buildProgram = (feature: string): void => {
+  execFileSync("cargo", ["build-sbf", "--features", feature], {
+    cwd: fileURLToPath(WORKSPACE),
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+};
+
+/** Where the build writes the program. */
 export const PROGRAM_BINARY = fileURLToPath(new URL("target/deploy/ambit_account.so", WORKSPACE));
 
 export const sha256 = (bytes: Uint8Array): string =>
   createHash("sha256").update(bytes).digest("hex");
 
-/** Reads the built program. Run `anchor build` in contracts/solana first. */
 export const readProgramBinary = (): Buffer => {
-  if (!existsSync(PROGRAM_BINARY)) {
-    throw new Error(`${PROGRAM_BINARY} is missing: run \`anchor build\` in contracts/solana`);
-  }
+  if (!existsSync(PROGRAM_BINARY)) throw new Error(`${PROGRAM_BINARY} is missing`);
   return readFileSync(PROGRAM_BINARY);
 };
 

@@ -50,7 +50,7 @@ cargo test            # contracts
 stellar contract build
 
 cd contracts/solana   # Solana program
-anchor build          # program and IDL. `cargo build-sbf` builds the program alone
+anchor build          # program and IDL, with a test key as AMBIT_SIGNER: for local tests only
 cargo test            # needs the built program in target/deploy
 pnpm deploy:program --dry-run --upgrade   # from the repo root, see scripts/README.md
 ```

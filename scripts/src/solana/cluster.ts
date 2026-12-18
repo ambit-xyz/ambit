@@ -14,6 +14,8 @@ export interface SolanaNetwork {
   /** The cluster's name, which is also its folder among the key files. */
   cluster: string;
   rpcUrl: string;
+  /** The key the program must be built with as `AMBIT_SIGNER`. */
+  ambitSigner: string | null;
   /** `null` until the program is deployed on the cluster. */
   programId: string | null;
   binaryHash: string | null;
@@ -43,6 +45,7 @@ export const loadSolanaNetwork = (chain: ChainId, rpcUrl?: string): SolanaNetwor
     chain,
     cluster: entry.cluster,
     rpcUrl: url,
+    ambitSigner: stringOrNull(entry.ambitSigner, "ambitSigner"),
     programId: stringOrNull(programs.ambitAccount, "programs.ambitAccount"),
     binaryHash: stringOrNull(programs.ambitAccountBinaryHash, "programs.ambitAccountBinaryHash"),
   };
