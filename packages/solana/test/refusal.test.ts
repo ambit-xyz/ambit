@@ -21,7 +21,7 @@ const reasonFor = (variant: string) =>
 
 describe("refusalOf", () => {
   it("finds the program's errors in its source", () => {
-    expect(variants.length).toBeGreaterThanOrEqual(19);
+    expect(variants.length).toBeGreaterThanOrEqual(20);
     expect(variants[0]).toBe("RuleNotFound");
   });
 

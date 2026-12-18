@@ -26,6 +26,7 @@ import {
 import { expect } from "vitest";
 import type { ClientContext } from "../../src/context.js";
 import {
+  type BuiltTransfer,
   keypairWallet,
   type RefusalReason,
   SOLANA_DEVNET,
@@ -45,7 +46,7 @@ import {
 } from "../../src/transaction.js";
 import { newKey, type TestKey } from "../keys.js";
 import { record } from "./summary.js";
-import { testWalletKey } from "./wallet.js";
+import { ambitSignerKey, testWalletKey } from "./wallet.js";
 
 export const DECIMALS = 6;
 export const UNIT = 10n ** BigInt(DECIMALS);
@@ -119,6 +120,7 @@ export const createWorld = async (): Promise<World> => {
   const ctx: ClientContext = {
     network: SOLANA_DEVNET,
     programAddress: address(deployed.programs.ambitAccount as string),
+    ambitSigner: deployed.ambitSigner === null ? null : address(deployed.ambitSigner),
     assets: [],
     rpc,
     pollIntervalMs: 1_000,
@@ -246,6 +248,14 @@ const keyOf = (world: World, signer: string): TestKey => {
   return key;
 };
 
+/** Signs as the agent, then as Ambit: what a payment under a mandate needs before it is sent. */
+const signPayment = async (world: World, request: TransferRequest, built: BuiltTransfer) => {
+  const { client } = world;
+  const signed = await client.signTransfer(built, keyOf(world, request.agent).secretKey);
+  const transaction = await client.addAmbitSignature(signed.transaction, ambitSignerKey());
+  return { ...signed, transaction };
+};
+
 export const expectPaid = async (world: World, label: string, request: TransferRequest) => {
   const { client } = world;
   const payee = address(request.to);
@@ -254,7 +264,7 @@ export const expectPaid = async (world: World, label: string, request: TransferR
 
   const built = await client.buildTransfer(request);
   expect(await client.simulateTransfer(built)).toMatchObject({ ok: true });
-  const signed = await client.signTransfer(built, keyOf(world, request.agent).secretKey);
+  const signed = await signPayment(world, request, built);
   const status = await client.submitTransfer(signed);
   record(label, signed.signature, status.state);
 
@@ -281,7 +291,7 @@ export const expectRefused = async (
   const simulation = await client.simulateTransfer(built);
   expect(simulation).toMatchObject({ ok: false, refusal: { reason } });
 
-  const signed = await client.signTransfer(built, keyOf(world, request.agent).secretKey);
+  const signed = await signPayment(world, request, built);
   const status = await client.submitTransfer(signed);
   record(label, signed.signature, `${status.state}: ${reason}`);
 

@@ -22,6 +22,8 @@ export type SolanaRpc = Rpc<
 export type ClientContext = {
   network: ChainId;
   programAddress: Address;
+  /** The program's `AMBIT_SIGNER` on the network, or null when the config does not name it. */
+  ambitSigner: Address | null;
   assets: readonly AssetInfo[];
   rpc: SolanaRpc;
   pollIntervalMs: number;

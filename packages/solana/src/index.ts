@@ -25,7 +25,15 @@ export {
   type OwnerWallet,
   type VaultTransfer,
 } from "./owner.js";
-export type { BuiltTransfer, SignedTransfer, TransferRequest } from "./payment.js";
+export {
+  addAmbitSignature,
+  type BuiltTransfer,
+  type SignedTransfer,
+  sameMessage,
+  type TransferRequest,
+  transactionFromWire,
+  transactionToWire,
+} from "./payment.js";
 export { SOLANA_DEVNET, SOLANA_MAINNET, solanaProfile } from "./profile.js";
 export type { SmartAccountInfo } from "./reads.js";
 export { PROGRAM_ERROR_BASE, type Refusal, type RefusalReason, refusalOf } from "./refusal.js";

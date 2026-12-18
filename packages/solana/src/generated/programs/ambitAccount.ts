@@ -68,7 +68,7 @@ import {
 } from "../pdas/index.js";
 
 export const AMBIT_ACCOUNT_PROGRAM_ADDRESS =
-  "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq" as Address<"AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq">;
+  "BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK" as Address<"BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK">;
 
 export enum AmbitAccountAccount {
   ContextRule,
@@ -229,7 +229,7 @@ export function identifyAmbitAccountInstruction(
 }
 
 export type ParsedAmbitAccountInstruction<
-  TProgram extends string = "AWaTJxjsVFv7txTpTtbjoW8m4ztMD79NeNHfF3fSZTEq",
+  TProgram extends string = "BN1PfPaKTbo9KcgoGcEE4qYQie94iP15fCGBXSPKB8gK",
 > =
   | ({
       instructionType: AmbitAccountInstruction.AddContextRule;

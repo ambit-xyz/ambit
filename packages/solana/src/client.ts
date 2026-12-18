@@ -16,14 +16,18 @@ import {
   withdraw,
 } from "./owner.js";
 import {
+  addAmbitSignature,
   type BuiltTransfer,
   buildTransfer,
   findPayment,
   type SignedTransfer,
+  sameMessage,
   signTransfer,
   simulateTransfer,
   submitTransfer,
   type TransferRequest,
+  transactionFromWire,
+  transactionToWire,
 } from "./payment.js";
 import { solanaProfile } from "./profile.js";
 import { clusterTime, listMandates, listRules, readAccount, readMandate } from "./reads.js";
@@ -49,6 +53,7 @@ const contextOf = (options: SolanaClientOptions): ClientContext => {
   return {
     network,
     programAddress: address(programId),
+    ambitSigner: config.ambitSigner === null ? null : address(config.ambitSigner),
     assets: config.assets,
     rpc: options.rpc ?? createRpc(rpcUrl as string),
     pollIntervalMs: options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS,
@@ -57,8 +62,8 @@ const contextOf = (options: SolanaClientOptions): ClientContext => {
 
 /**
  * The client for `ambit-account` on one Solana network. It reads on its own, writes for an owner
- * only through the wallet the caller passes, and signs a payment only with the agent key the
- * caller passes.
+ * only through the wallet the caller passes, and signs a payment only with the agent key or the
+ * Ambit signer key the caller passes.
  */
 export const solana = (options: SolanaClientOptions) => {
   const ctx = contextOf(options);
@@ -66,6 +71,7 @@ export const solana = (options: SolanaClientOptions) => {
     network: ctx.network,
     programId: ctx.programAddress as string,
     assets: ctx.assets,
+    ambitSigner: ctx.ambitSigner as string | null,
 
     clusterTime: () => clusterTime(ctx),
     readAccount: (account: string) => readAccount(ctx, account),
@@ -88,6 +94,10 @@ export const solana = (options: SolanaClientOptions) => {
     buildTransfer: (request: TransferRequest) => buildTransfer(ctx, request),
     simulateTransfer: (built: BuiltTransfer) => simulateTransfer(ctx, built),
     signTransfer,
+    sameMessage,
+    addAmbitSignature,
+    transactionToWire,
+    transactionFromWire,
     submitTransfer: (signed: SignedTransfer) => submitTransfer(ctx, signed),
     findPayment: (signature: string, lastValidBlockHeight?: number) =>
       findPayment(ctx, signature, lastValidBlockHeight),

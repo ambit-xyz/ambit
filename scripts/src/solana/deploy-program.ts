@@ -1,6 +1,5 @@
-// Deploys or upgrades `ambit-account` on a Solana cluster with the Solana CLI.
+// Builds `ambit-account` for a Solana cluster, then deploys or upgrades it with the Solana CLI.
 //
-//   (cd contracts/solana && anchor build)
 //   pnpm deploy:program [--network solana:<reference>] [--upgrade] [--dry-run] [--write]
 //
 // Both keys come from `$AMBIT_SECRET_DIR/solana/<cluster>/`: `deployer.json` pays and is the
@@ -15,8 +14,11 @@ import { writeNetworkFields } from "../shared/networks.js";
 import { deployProgram, dumpProgram, keypairAddress, showProgram } from "./cli.js";
 import { assertCluster, DEVNET, loadSolanaNetwork } from "./cluster.js";
 import {
+  buildProgram,
+  declaredAmbitSigner,
   declaredProgramId,
   matchesBinary,
+  networkFeature,
   PROGRAM_BINARY,
   readProgramBinary,
   sha256,
@@ -42,6 +44,15 @@ try {
 const network = loadSolanaNetwork(values.network ?? DEVNET, values["rpc-url"]);
 await assertCluster(network);
 const keys = clusterKeys(network.cluster);
+
+const feature = networkFeature(network.cluster);
+const ambitSigner = declaredAmbitSigner(feature);
+if (network.ambitSigner !== ambitSigner) {
+  throw new Error(
+    `networks.json records the Ambit signer ${network.ambitSigner}, the source declares ${ambitSigner}`,
+  );
+}
+buildProgram(feature);
 
 const binary = readProgramBinary();
 const binaryHash = sha256(binary);
@@ -69,6 +80,7 @@ if (deployed && deployed.authority !== authority) {
 const plan = {
   network: network.chain,
   programId,
+  ambitSigner,
   action: deployed ? "upgrade" : "deploy",
   authority,
   binaryHash,

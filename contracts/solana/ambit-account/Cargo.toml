@@ -13,6 +13,10 @@ doctest = false
 
 [features]
 default = []
+# The network the program is built for. It selects `AMBIT_SIGNER`. A build with neither is for
+# local tests only.
+devnet = []
+mainnet = []
 cpi = ["no-entrypoint"]
 no-entrypoint = []
 no-idl = []

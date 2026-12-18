@@ -4,7 +4,7 @@ pub mod passkey;
 
 use ambit_account::{
     accounts,
-    common::{AmbitError, INSTRUCTIONS_SYSVAR_ID},
+    common::{AmbitError, AMBIT_SIGNER, INSTRUCTIONS_SYSVAR_ID, LOCAL_AMBIT_SIGNER_SEED},
     instruction,
     instructions::AddContextRuleArgs,
     states::*,
@@ -42,6 +42,8 @@ pub struct World {
     pub svm: LiteSVM,
     pub owner: Keypair,
     pub agent: Keypair,
+    /// Holds the key the program is built with as `AMBIT_SIGNER`.
+    pub ambit_signer: Keypair,
     /// Pays the fee of transactions approved by a passkey, which cannot sign one.
     pub relayer: Keypair,
     pub mint: Pubkey,
@@ -65,6 +67,9 @@ impl World {
 
         let owner = funded_keypair(&mut svm);
         let agent = funded_keypair(&mut svm);
+        let ambit_signer = Keypair::new_from_array(LOCAL_AMBIT_SIGNER_SEED);
+        assert_eq!(ambit_signer.pubkey(), AMBIT_SIGNER);
+        svm.airdrop(&AMBIT_SIGNER, 100 * SOL).unwrap();
         let relayer = funded_keypair(&mut svm);
         let mint = create_mint(&mut svm, &owner);
 
@@ -72,6 +77,7 @@ impl World {
             svm,
             owner,
             agent,
+            ambit_signer,
             relayer,
             mint,
             account: Pubkey::default(),
@@ -261,16 +267,32 @@ impl World {
         self.relay(&[approval.verification, instruction(accounts, data)])
     }
 
-    /// The agent pays `amount` of the mandate mint to `destination` under `rule`.
+    /// The agent pays `amount` of the mandate mint to `destination` under `rule`, in a
+    /// transaction the Ambit signer also signs.
     pub fn pay(&mut self, rule: Pubkey, destination: Pubkey, amount: u64) -> TransactionResult {
         let agent = self.agent.insecure_clone();
         self.transfer_as(
             &agent,
-            self.transfer_accounts(&agent, rule, destination),
+            self.payment_accounts(&agent, rule, destination),
             amount,
         )
     }
 
+    /// The accounts of a transfer that names the Ambit signer, as a payment under a mandate
+    /// rule must.
+    pub fn payment_accounts(
+        &self,
+        authority: &Keypair,
+        rule: Pubkey,
+        destination: Pubkey,
+    ) -> accounts::Transfer {
+        accounts::Transfer {
+            ambit_signer: Some(AMBIT_SIGNER),
+            ..self.transfer_accounts(authority, rule, destination)
+        }
+    }
+
+    /// The accounts of a transfer without the Ambit signer, as an owner sends it.
     pub fn transfer_accounts(
         &self,
         authority: &Keypair,
@@ -279,6 +301,7 @@ impl World {
     ) -> accounts::Transfer {
         accounts::Transfer {
             authority: Some(authority.pubkey()),
+            ambit_signer: None,
             smart_account: self.account,
             rule,
             vault: self.vault,
@@ -290,17 +313,23 @@ impl World {
         }
     }
 
+    /// Sends a transfer signed by `authority`, and by the Ambit signer when the accounts name it.
     pub fn transfer_as(
         &mut self,
         authority: &Keypair,
         accounts: accounts::Transfer,
         amount: u64,
     ) -> TransactionResult {
+        let ambit_signer = self.ambit_signer.insecure_clone();
+        let mut signers = vec![authority];
+        if accounts.ambit_signer == Some(AMBIT_SIGNER) {
+            signers.push(&ambit_signer);
+        }
         let data = instruction::Transfer {
             amount,
             assertion: None,
         };
-        self.send(instruction(accounts, data), &[authority])
+        self.send(instruction(accounts, data), &signers)
     }
 
     /// A transfer of the mandate mint that no key signs: a passkey approves it.
@@ -322,6 +351,31 @@ impl World {
             assertion: Some(approval.assertion),
         };
         self.relay(&[approval.verification, instruction(accounts, data)])
+    }
+
+    /// A payment under a mandate rule that a passkey approves and the Ambit signer signs.
+    pub fn pay_approved(
+        &mut self,
+        rule: Pubkey,
+        destination: Pubkey,
+        amount: u64,
+        approval: Approval,
+    ) -> TransactionResult {
+        let relayer = self.relayer.insecure_clone();
+        let ambit_signer = self.ambit_signer.insecure_clone();
+        let accounts = accounts::Transfer {
+            authority: None,
+            instructions: Some(INSTRUCTIONS_SYSVAR_ID),
+            ..self.payment_accounts(&relayer, rule, destination)
+        };
+        let data = instruction::Transfer {
+            amount,
+            assertion: Some(approval.assertion),
+        };
+        self.send_all(
+            &[approval.verification, instruction(accounts, data)],
+            &[&relayer, &ambit_signer],
+        )
     }
 
     /// Sends one instruction. The first signer pays the fee.

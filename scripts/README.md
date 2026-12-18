@@ -57,13 +57,20 @@ reads the WASM back from the chain and checks its hash.
 ## Deploy ambit-account (Solana)
 
 ```sh
-(cd contracts/solana && anchor build)
 pnpm deploy:program --dry-run --upgrade     # every check, nothing sent
 pnpm deploy:program --upgrade --write       # replace the code on devnet and record it
 ```
 
-Deploys `contracts/solana/target/deploy/ambit_account.so` with `solana program deploy`, then dumps
-the program from the cluster and compares it with the binary. Needs the Solana CLI on the `PATH`.
+Builds the program for the cluster (`cargo build-sbf --features <cluster> --arch v3` in
+`contracts/solana`, because clusters no longer accept a deployment of an older SBF version),
+deploys `target/deploy/ambit_account.so` with `solana program deploy`, then dumps the program from
+the cluster and compares it with the binary. Needs the Solana CLI on the `PATH`.
+
+The script builds the binary itself because the cluster's feature selects `AMBIT_SIGNER`, the key
+that must sign every payment under a mandate. A build without a network feature, such as a plain
+`anchor build`, carries a test key whose secret is public: it is for local tests and must never
+be deployed. After a deployment `target/deploy` holds the cluster's build, so run `anchor build`
+again before `cargo test`.
 
 ### Keys
 
@@ -76,7 +83,13 @@ $AMBIT_SECRET_DIR/                    chmod 700
     <cluster>/                        the network's `cluster` in config/networks.json
       deployer.json                   chmod 600: pays the fees and is the upgrade authority
       ambit_account-keypair.json      chmod 600: its address is the program's address
+      ambit-signer.json               chmod 600: its address is the cluster's `AMBIT_SIGNER`
 ```
+
+The deploy script does not read `ambit-signer.json`. It is the key of the service that signs
+payments next to the agent, kept here as its source copy. Only its public key is in the
+repository: as `AMBIT_SIGNER` in the program's constants and as `ambitSigner` in
+`config/networks.json`.
 
 The script refuses a key file that other users can read. Keep an encrypted copy of the folder
 somewhere else: without `deployer.json` the program on that cluster can no longer be upgraded,
@@ -140,6 +153,8 @@ The script stops before sending anything when:
 - `AMBIT_SECRET_DIR` is not set, or a key file is missing or readable by other users,
 - the program keypair, `declare_id!` in the source and `config/networks.json` do not all name
   the same address,
+- the program has no build for the cluster, or `ambitSigner` in `config/networks.json` is not the
+  `AMBIT_SIGNER` the source declares for it,
 - the program is already deployed and `--upgrade` is missing, or the reverse,
 - `deployer.json` is not the program's upgrade authority.
 

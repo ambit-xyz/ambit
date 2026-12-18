@@ -41,4 +41,6 @@ pub enum AmbitError {
     InvalidPasskeyAssertion,
     #[msg("The passkey signed something other than this action at the current nonce")]
     PasskeyChallengeMismatch,
+    #[msg("A transfer under a Token rule needs the signature of the Ambit signer")]
+    AmbitSignerMissing,
 }

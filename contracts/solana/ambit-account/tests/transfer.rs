@@ -116,7 +116,7 @@ fn a_mint_other_than_the_rules_is_refused() {
     world.mint_to(&other_mint, &vault_other_tokens, 100 * USDC);
 
     let agent = world.agent.insecure_clone();
-    let mut accounts = world.transfer_accounts(&agent, rule, payee_other_tokens);
+    let mut accounts = world.payment_accounts(&agent, rule, payee_other_tokens);
     accounts.mint = other_mint;
     accounts.source = vault_other_tokens;
 
@@ -182,7 +182,7 @@ fn a_vault_of_another_account_is_refused() {
     let agent = world.agent.insecure_clone();
     let other_account = world.create_account(&agent, [2; 32]).unwrap();
 
-    let mut accounts = world.transfer_accounts(&agent, rule, world.payee_tokens);
+    let mut accounts = world.payment_accounts(&agent, rule, world.payee_tokens);
     accounts.vault = vault_address(&other_account);
 
     let refused = world.transfer_as(&agent, accounts, USDC);
@@ -203,7 +203,7 @@ fn a_source_the_vault_does_not_own_is_refused() {
     world.mint_to(&mint, &agent_tokens, 100 * USDC);
 
     for source in [other_vault_tokens, agent_tokens] {
-        let mut accounts = world.transfer_accounts(&agent, rule, world.payee_tokens);
+        let mut accounts = world.payment_accounts(&agent, rule, world.payee_tokens);
         accounts.source = source;
         let refused = world.transfer_as(&agent, accounts, USDC);
         assert_error_code(refused, CONSTRAINT_TOKEN_OWNER);

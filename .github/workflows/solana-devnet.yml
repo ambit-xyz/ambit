@@ -8,6 +8,8 @@ name: solana-devnet
 # Needs the secret SOLANA_DEVNET_KEY: a funded devnet keypair, as the JSON byte array of a Solana
 # CLI keypair file. It pays the fees and rents of the run, a few hundredths of a SOL. It must not
 # be the program's deploy key. Runs without the secret, such as pull requests from forks, skip.
+# It also needs SOLANA_DEVNET_AMBIT_SIGNER_KEY, in the same format: the key of the Ambit signer
+# the program on devnet is built with, which signs every payment next to the agent.
 #
 # Not a required check: devnet resets, RPC limits and a program upgrade can fail it without a
 # code change. The job summary links every transaction it sent.
@@ -33,6 +35,7 @@ jobs:
     timeout-minutes: 15
     env:
       SOLANA_DEVNET_KEY: ${{ secrets.SOLANA_DEVNET_KEY }}
+      SOLANA_DEVNET_AMBIT_SIGNER_KEY: ${{ secrets.SOLANA_DEVNET_AMBIT_SIGNER_KEY }}
       SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
     steps:
       - uses: actions/checkout@v4

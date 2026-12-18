@@ -43,9 +43,13 @@ const getMultipleAccounts = (addresses: Address[]) =>
     }),
   });
 
-export const replayContext = (rpc: object = {}): ClientContext => ({
+export const replayContext = (
+  { ambitSigner = null }: { ambitSigner?: Address | null } = {},
+  rpc: object = {},
+): ClientContext => ({
   network: SOLANA_DEVNET,
   programAddress: address(captured.programId),
+  ambitSigner,
   assets: [{ symbol: "USDC", contract: captured.mint, decimals: 6 }],
   rpc: { getMultipleAccounts, ...rpc } as unknown as SolanaRpc,
   pollIntervalMs: 0,
