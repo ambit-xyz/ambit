@@ -2,7 +2,8 @@
 //!
 //! The account holds funds in a vault and decides what may leave through context rules. The
 //! owner's Default rule manages rules and withdraws. A Token rule lets its signers transfer one
-//! mint, and only while every policy on the rule passes. The program has no admin instruction.
+//! mint, only in a transaction that `AMBIT_SIGNER` also signed, and only while every policy on the
+//! rule passes. The program has no admin instruction.
 //!
 //! A rule signer is an ed25519 key that signs the transaction, or a passkey. A passkey approves
 //! one action with a WebAuthn assertion that the secp256r1 precompile verifies in the instruction

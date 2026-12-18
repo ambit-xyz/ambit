@@ -249,13 +249,19 @@ fn a_passkey_on_a_mandate_rule_pays_inside_the_mandate_and_manages_nothing() {
     let payment = transfer_action(&world.mint, &world.payee_tokens, USDC);
     let approval = world.approval(&passkey, &rule, payment);
     world
-        .transfer_approved(rule, world.payee_tokens, USDC, approval)
+        .pay_approved(rule, world.payee_tokens, USDC, approval)
         .unwrap();
+
+    let approval = world.approval(&passkey, &rule, payment);
+    assert_refused(
+        world.transfer_approved(rule, world.payee_tokens, USDC, approval),
+        AmbitError::AmbitSignerMissing,
+    );
 
     let above_cap = transfer_action(&world.mint, &world.payee_tokens, MAX_PER_PAYMENT + 1);
     let approval = world.approval(&passkey, &rule, above_cap);
     assert_refused(
-        world.transfer_approved(rule, world.payee_tokens, MAX_PER_PAYMENT + 1, approval),
+        world.pay_approved(rule, world.payee_tokens, MAX_PER_PAYMENT + 1, approval),
         AmbitError::AmountAboveCap,
     );
 

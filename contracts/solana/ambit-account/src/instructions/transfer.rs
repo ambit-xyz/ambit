@@ -8,6 +8,9 @@ use crate::{common::*, states::*, utils::webauthn::WebAuthnAssertion};
 pub struct Transfer<'info> {
     pub authority: Option<Signer<'info>>,
 
+    /// Checked against `AMBIT_SIGNER` for a Token rule. Left out for a Default rule.
+    pub ambit_signer: Option<Signer<'info>>,
+
     pub smart_account: Account<'info, SmartAccount>,
 
     /// CHECK: read and matched to the smart account by `ContextRule::load`.
@@ -49,6 +52,7 @@ impl Transfer<'_> {
             assertion.as_ref(),
         )?;
         rule.authorize(self.rule.key, &authorization, &self.action(amount))?;
+        rule.require_ambit_signer(self.ambit_signer.as_ref().map(|signer| signer.key))?;
         rule.require_context(&self.mint.key())?;
         rule.enforce_policies(&Payment {
             mint: self.mint.key(),

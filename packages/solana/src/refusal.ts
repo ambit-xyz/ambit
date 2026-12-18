@@ -25,6 +25,7 @@ export type RefusalReason =
   | "passkeyNotVerified"
   | "invalidPasskeyAssertion"
   | "passkeyChallengeMismatch"
+  | "ambitSignerMissing"
   | "unknown";
 
 export type Refusal = {
@@ -60,6 +61,7 @@ const MESSAGES: Record<Exclude<RefusalReason, "unknown">, string> = {
   invalidPasskeyAssertion:
     "The passkey assertion is malformed or was made without user verification.",
   passkeyChallengeMismatch: "The passkey signed something other than this action.",
+  ambitSignerMissing: "A payment under a mandate needs Ambit's signature next to the agent's.",
 };
 
 /** `AmbitError` in the program, in declaration order. The program only ever appends. */
@@ -83,6 +85,7 @@ const PROGRAM_ERRORS: readonly Exclude<RefusalReason, "unknown">[] = [
   "passkeyNotVerified",
   "invalidPasskeyAssertion",
   "passkeyChallengeMismatch",
+  "ambitSignerMissing",
 ];
 
 export const PROGRAM_ERROR_BASE = 6000;

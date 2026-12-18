@@ -32,9 +32,16 @@ impl RuleSigner {
     }
 
     pub fn validate(&self) -> Result<()> {
-        if let RuleSigner::Secp256r1(key) = self {
-            let compressed_point = matches!(key[0], 0x02 | 0x03);
-            require!(compressed_point, AmbitError::InvalidSigners);
+        match self {
+            // The Ambit signer on a rule could act alone: as an owner, or as the agent of a
+            // Token rule whose second signature it also gives.
+            RuleSigner::Ed25519(key) => {
+                require_keys_neq!(*key, AMBIT_SIGNER, AmbitError::InvalidSigners);
+            }
+            RuleSigner::Secp256r1(key) => {
+                let compressed_point = matches!(key[0], 0x02 | 0x03);
+                require!(compressed_point, AmbitError::InvalidSigners);
+            }
         }
         Ok(())
     }
@@ -96,6 +103,14 @@ impl ContextRule {
 
     pub fn require_signer(&self, signer: &RuleSigner) -> Result<()> {
         require!(self.signers.contains(signer), AmbitError::NoSigner);
+        Ok(())
+    }
+
+    /// A Token rule pays only in a transaction the Ambit signer signed. A Default rule never
+    /// needs it: an owner signer alone withdraws.
+    pub fn require_ambit_signer(&self, ambit_signer: Option<&Pubkey>) -> Result<()> {
+        let signed = self.is_default() || ambit_signer == Some(&AMBIT_SIGNER);
+        require!(signed, AmbitError::AmbitSignerMissing);
         Ok(())
     }
 
